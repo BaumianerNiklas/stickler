@@ -1,0 +1,31 @@
+# Stickler
+
+Stickler turns personal media into sticker packs for WhatsApp.
+
+## Language
+
+**Source media**:
+The original material a person chooses to turn into a **sticker**.
+_Avoid_: Upload
+
+**Sticker**:
+A still or animated image made from **source media** for use in a chat.
+
+**Sticker pack**:
+A group of **stickers** intended for a single WhatsApp pack. Each **sticker** belongs to one pack, which contains either still or animated stickers.
+_Avoid_: Collection, album, bundle
+
+**Automatic pack**:
+A **sticker pack** Stickler fills when the user leaves the destination up to the app.
+
+**Custom pack**:
+A **sticker pack** the user creates to organize selected **stickers**.
+
+**Dummy sticker**:
+A temporary **sticker** used with permission to bring a **sticker pack** up to WhatsApp’s minimum size.
+
+**Installed pack**:
+A **sticker pack** the user has added to WhatsApp.
+
+**Pack icon**:
+The still image that identifies a **sticker pack** in the sticker tray.

@@ -1,0 +1,39 @@
+# Stickler implementation roadmap
+
+The first usable version is milestone 2. A person shares an image, GIF or video from another app, confirms in Stickler and can send the resulting sticker in WhatsApp. Editing and manual pack management stay optional.
+
+## Milestones
+
+| Stage | Work | How to verify |
+| --- | --- | --- |
+| 0 · Prototype | Build reusable WhatsApp integration and conversion code in this repository behind a disposable test screen. | Run the [five prototype checks](prototype.md). Record failures and unknowns, then pause for review with the user before milestone 1. |
+| 1 · Foundation | Establish the app structure, Room metadata, private files, settings and media engine around proven components. | Reopen saved stickers after a restart and cache clear. Validate output and record codec gaps across the fixture set. |
+| 2 · Core experience | Support share intents, file selection, preview, automatic pack placement, consent for temporary stickers and basic trimming for long clips. | Complete the first usable flow for a still, a GIF and a video. Check repeated additions, cancellation and mixed batches with separate pack approvals. |
+| 3 · Library | Add the adaptive grid, pack strip, custom packs, moves, reordering and bulk actions. | Exercise full packs, duplicates and removal across the minimum size. Check that declining a replacement leaves the original pack intact. |
+| 4 · Editor | Add transformations, outlines, captions, animation controls and edit history. | Check undo, redo, save as new and editing from a finished sticker. Compare preview with saved output. |
+| 5 · Background removal | Bundle an offline model for stills and provide manual refinement. | Test first use in airplane mode with people, pets and objects. Check erasing, restoring and undo. |
+| 6 · Data ownership | Implement portable backups, merge and replace, WebP export and storage controls. | Round-trip a library, restore older manifests and verify an invalid archive leaves existing data intact. |
+| 7 · Polish | Finish the mascot artwork, accessibility, motion, performance and error handling. | Check large text, screen reader controls, reduced motion, both themes, cancellation and low storage. Repeat the core flow on a real device. |
+
+## Test strategy
+
+Maintain a small reproducible set of real media with documented origins and expected properties. Cover transparent images, portrait videos, memes with small text, large GIFs, extreme aspect ratios, corrupt files and high-motion clips. Include a compatible WebP to check pass-through behavior.
+
+Automate pack rules, output validation, conversion, backup integrity, migrations and critical UI journeys. Check WhatsApp behavior on a real device. Track failures by input, device and app version. Use scenario coverage instead of a numeric coverage quota.
+
+## Initial performance goals
+
+Benchmark on a representative mid-range device. Record the device, Android version, build type, input and repeated timings. Revisit these goals after measurement.
+
+| Operation | Goal |
+| --- | --- |
+| Cold launch to usable screen | Under 1 second |
+| Static image to finished sticker | Under 500 ms |
+| Three-second clip to animated sticker | Under 3 seconds |
+| Scrolling the library | Smooth at 60 fps |
+
+Verify Stickler works offline from first launch. Evaluate sending through WhatsApp separately.
+
+## Deferred work
+
+Signal, iOS, sound, scheduled backups, URL downloads, animated background removal, specialized formats and distribution are outside these milestones. See the [product brief](product.md) for the full feature scope.

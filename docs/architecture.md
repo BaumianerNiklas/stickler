@@ -1,0 +1,34 @@
+# Stickler architecture
+
+Build a native Android app in Kotlin with Jetpack Compose, Material 3, coroutines and Flow. Support Android 10 (API 29) and later. Target the latest stable SDK at implementation time. The project license is GPL-3.0-or-later.
+
+## Application boundaries
+
+Start with one app organized by responsibility. Use constructor injection and a small application-level container.
+
+| Area | Owns |
+| --- | --- |
+| Library | Sticker and pack metadata, membership, ordering and placement |
+| Import | Share intents, picker input and temporary source access |
+| Media | Decoding, transformations, compression and output validation |
+| Editor | Edit history, preview and controls |
+| WhatsApp | Pack exposure, installation and updates |
+| Backup | Portable archive validation, export and restore |
+| Settings | Preferences and storage management |
+| Design | Theme and shared UI components |
+
+The media engine accepts source data, edits and output constraints. Keep it independent of Compose and WhatsApp. Implement only the WhatsApp integration for now. Signal remains a possible later destination.
+
+## Persistence and offline operation
+
+Store metadata in Room, finished media in app-private files, preferences in DataStore and temporary working files in cache. Keep finished stickers usable after source access expires or the cache is cleared.
+
+Omit the INTERNET permission from the merged manifest. Avoid Google Play services, Firebase and network dependencies. Bundle a redistributable segmentation model for offline first use. Evaluate MediaPipe on people, pets and objects before choosing a model.
+
+## Media stack
+
+Start with ImageDecoder for still images, Media3 and MediaCodec for video, Android graphics for transformations and libwebp via JNI for still and animated WebP encoding. Test animated inputs for frame and timing preservation. Track decoder gaps by format, codec and device.
+
+Prefer broad compatibility. Measure per-device download size against a soft 40 MB target, including native libraries and the bundled model.
+
+See the [prototype plan](prototype.md) for the first checks.
