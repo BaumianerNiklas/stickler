@@ -2,6 +2,30 @@
 
 # Stickler
 
+A simple sticker app for adding stickers to WhatsApp on Android.
+I built this because I couldn't find an app to do this that didn't suck in some way.
+
+Goals of Stickler:
+
+- manage your stickers on WhatsApp and nothing else (no ads, no browsing, no sharing)
+- get out of your way as much as possible
+- support pretty much anything you throw at it
+
+My typical workflow is like this:
+
+- see some funny image/GIF/video on the internet
+- think "this would make a great sticker"
+- hit "Share", select Stickler in the Share Sheet
+- Hit confirm and the stickers are ready
+
+---
+
+# The slop line
+
+everything above the slop line is human written, everything that follows now comes from the agents.
+
+# Stickler
+
 Turn a photo, GIF or video into a WhatsApp sticker on Android 10 or later. Conversion, editing and background removal run offline. No ads, accounts, catalog, tracking or pack sharing.
 
 ## Make a sticker
