@@ -10,10 +10,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.stickler.media.*
+import dev.stickler.stickler
 import kotlinx.coroutines.*
 
 private val palette =
@@ -106,6 +108,27 @@ fun Editor(
                     if (problem == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                     return@Column
                 }
+                val cutout = LocalContext.current.stickler.cutout
+                var brushWidth by remember { mutableFloatStateOf(32f) }
+                var tool by remember { mutableStateOf("Select") }
+                fun isolate(x: Int, y: Int) {
+                    if (busy) return
+                    problem = null
+                    busy = true
+                    scope.launch {
+                        try {
+                            val mask =
+                                withContext(Dispatchers.Default) {
+                                    cutout.mask(frames.images.first(), x, y)
+                                }
+                            update(edit.copy(mask = mask, automaticCutout = true))
+                        } catch (e: Exception) {
+                            problem = "Could not isolate this subject. Try the eraser."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
                 val count = frames.images.size
                 val motion = count > 1
                 val order = remember(edit, count) { edit.order(count) }
@@ -131,68 +154,84 @@ fun Editor(
                     Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier.aspectRatio(1f)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .pointerInput(tab, active, edit) {
-                                try {
-                                    detectTransformGestures { _, pan, zoom, rotation ->
-                                        val ratio = 512f / size.width
-                                        val next = live ?: edit
-                                        val c = next.captions.getOrNull(active)
-                                        if (tab == "Text" && c != null) {
-                                            val moved =
-                                                c.copy(
-                                                    x = c.x + pan.x * ratio,
-                                                    y = c.y + pan.y * ratio,
-                                                    size = (c.size * zoom).coerceIn(12f, 200f),
-                                                    angle = c.angle + rotation,
+                    if (tab == "Cutout")
+                        MaskCanvas(
+                            frames.images.first(),
+                            edit,
+                            tool,
+                            brushWidth,
+                            busy,
+                            ::isolate,
+                            ::update,
+                        )
+                    else
+                        Box(
+                            Modifier.aspectRatio(1f)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .pointerInput(tab, active, edit) {
+                                    try {
+                                        detectTransformGestures { _, pan, zoom, rotation ->
+                                            val ratio = 512f / size.width
+                                            val next = live ?: edit
+                                            val c = next.captions.getOrNull(active)
+                                            if (tab == "Text" && c != null) {
+                                                val moved =
+                                                    c.copy(
+                                                        x = c.x + pan.x * ratio,
+                                                        y = c.y + pan.y * ratio,
+                                                        size = (c.size * zoom).coerceIn(12f, 200f),
+                                                        angle = c.angle + rotation,
+                                                    )
+                                                live =
+                                                    next.copy(
+                                                        captions =
+                                                            next.captions.toMutableList().apply {
+                                                                set(active, moved)
+                                                            }
+                                                    )
+                                            } else {
+                                                val f = next.frame
+                                                live =
+                                                    next.copy(
+                                                        frame =
+                                                            f.copy(
+                                                                x = f.x + pan.x * ratio,
+                                                                y = f.y + pan.y * ratio,
+                                                                zoom =
+                                                                    (f.zoom * zoom).coerceIn(
+                                                                        .1f,
+                                                                        8f,
+                                                                    ),
+                                                            )
+                                                    )
+                                            }
+                                        }
+                                    } finally {
+                                        live?.let { update(it) }
+                                        live = null
+                                    }
+                                }
+                                .pointerInput(tab, active, edit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event =
+                                                awaitPointerEvent(
+                                                    androidx.compose.ui.input.pointer
+                                                        .PointerEventPass
+                                                        .Final
                                                 )
-                                            live =
-                                                next.copy(
-                                                    captions =
-                                                        next.captions.toMutableList().apply {
-                                                            set(active, moved)
-                                                        }
-                                                )
-                                        } else {
-                                            val f = next.frame
-                                            live =
-                                                next.copy(
-                                                    frame =
-                                                        f.copy(
-                                                            x = f.x + pan.x * ratio,
-                                                            y = f.y + pan.y * ratio,
-                                                            zoom = (f.zoom * zoom).coerceIn(.1f, 8f),
-                                                        )
-                                                )
+                                            if (event.changes.none { it.pressed }) {
+                                                live?.let { update(it) }
+                                                live = null
+                                            }
                                         }
                                     }
-                                } finally {
-                                    live?.let { update(it) }
-                                    live = null
                                 }
+                        ) {
+                            rendered?.let {
+                                Image(it.asImageBitmap(), "Edit preview", Modifier.fillMaxSize())
                             }
-                            .pointerInput(tab, active, edit) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val event =
-                                            awaitPointerEvent(
-                                                androidx.compose.ui.input.pointer.PointerEventPass
-                                                    .Final
-                                            )
-                                        if (event.changes.none { it.pressed }) {
-                                            live?.let { update(it) }
-                                            live = null
-                                        }
-                                    }
-                                }
-                            }
-                    ) {
-                        rendered?.let {
-                            Image(it.asImageBitmap(), "Edit preview", Modifier.fillMaxSize())
                         }
-                    }
                 }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -200,7 +239,7 @@ fun Editor(
                 ) {
                     for (name in
                         listOf("Frame", "Outline", "Text") +
-                            if (motion) listOf("Motion") else emptyList()) {
+                            if (motion) listOf("Motion") else listOf("Cutout")) {
                         FilterChip(tab == name, { tab = name }, { Text(name) })
                     }
                 }
@@ -210,6 +249,34 @@ fun Editor(
                         .verticalScroll(rememberScrollState())
                 ) {
                     when (tab) {
+                        "Cutout" -> {
+                            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                Button({ isolate(256, 256) }, enabled = !busy) {
+                                    Text("Remove background")
+                                }
+                                TextButton(
+                                    { update(edit.copy(mask = null, automaticCutout = false)) },
+                                    enabled = !busy,
+                                ) {
+                                    Text("Reset")
+                                }
+                            }
+                            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                for (action in
+                                    listOf("Select", "Erase", "Restore", "Pan")) FilterChip(
+                                    tool == action,
+                                    { tool = action },
+                                    { Text(action) },
+                                )
+                            }
+                            if (tool == "Erase" || tool == "Restore") {
+                                Text("Brush · ${brushWidth.toInt()} px")
+                                Slider(brushWidth, { brushWidth = it }, valueRange = 3f..112f)
+                            } else
+                                Text(
+                                    "Tap the subject to keep. Pinch to zoom. Framing and captions appear after you leave Cutout."
+                                )
+                        }
                         "Frame" -> {
                             val f = edit.frame
                             Text("Pinch to crop and drag to reposition.")

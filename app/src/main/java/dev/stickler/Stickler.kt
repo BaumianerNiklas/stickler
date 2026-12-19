@@ -6,6 +6,7 @@ import dev.stickler.library.*
 import dev.stickler.settings.Settings
 
 class Stickler : Application() {
+    val cutout by lazy { dev.stickler.editor.Cutout(this) }
     val settings by lazy { Settings(this) }
     val packs by lazy { Packs(this, lazy { LibraryDatabase.open(this) }) }
 }

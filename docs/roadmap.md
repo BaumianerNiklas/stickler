@@ -53,3 +53,7 @@ Room version 2 records the automatic placement flag, whether the pack is exposed
 ## Milestone 4 verification
 
 The emulator passed 18 tests plus the two restart phases. Editor checks covered reversal, boomerang order, timing, static extraction, compositing, source preservation, and replacement with the same pack position and icon. A manually shared transparent test image was rotated and saved to a draft through the editor. Animated WebP resizing now uses frame compositing. Variable frame durations are sampled onto a uniform timeline.
+
+## Milestone 5 verification
+
+The bundled [MagicTouch v1 model](https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite) takes a point prompt. Remove background defaults to the center. Tap a different subject to refine it. Offline brush tests check that restoring pixels retains original transparency. The emulator segmented the bundled flower input. Additional local checks used the [PyTorch dog](https://github.com/pytorch/hub/blob/master/images/dog.jpg) and [scikit-image astronaut and Chelsea cat](https://scikit-image.org/docs/stable/api/skimage.data.html) images. The three photos were excluded from the repository. The person required an off-center prompt. Fine fur and cropped edges may need manual brushing.

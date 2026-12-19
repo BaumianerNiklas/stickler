@@ -232,7 +232,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                 items
                     .filter { it == item || batch && it.result != null }
                     .map { current ->
-                        val change =
+                        var change =
                             if (current == item) edit
                             else
                                 current.edit.copy(
@@ -240,7 +240,22 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                                     outline = edit.outline,
                                     color = edit.color,
                                 )
-                        val result = if (current == item) output else change.encode(frames(current))
+                        val result =
+                            if (current == item) output
+                            else {
+                                val source = frames(current)
+                                if (edit.automaticCutout && source.images.size == 1)
+                                    change =
+                                        change.copy(
+                                            mask =
+                                                getApplication<Application>()
+                                                    .stickler
+                                                    .cutout
+                                                    .mask(source.images.first()),
+                                            automaticCutout = true,
+                                        )
+                                change.encode(source)
+                            }
                         result.validate()
                         current.copy(
                             edit = change,

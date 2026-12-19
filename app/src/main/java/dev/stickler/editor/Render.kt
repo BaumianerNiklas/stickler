@@ -25,6 +25,8 @@ data class Framing(
 )
 
 data class Edit(
+    val mask: Bitmap? = null,
+    val automaticCutout: Boolean = false,
     val frame: Framing = Framing(),
     val outline: Int = 0,
     val color: Int = Color.WHITE,
@@ -57,7 +59,7 @@ data class Edit(
             if (frame.horizontal) -frame.zoom else frame.zoom,
             if (frame.vertical) -frame.zoom else frame.zoom,
         )
-        canvas.drawBitmap(input, -256f, -256f, paint)
+        canvas.drawBitmap(mask?.let { masked(input, it) } ?: input, -256f, -256f, paint)
         canvas.restore()
         if (outline > 0) {
             val mask = target.extractAlpha()

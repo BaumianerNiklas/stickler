@@ -1,0 +1,4 @@
+MagicTouch v1 (512 × 512), Google MediaPipe, 2023
+Apache License 2.0, see Apache-2.0.txt.
+Unmodified model from https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
+SHA-256 e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25
