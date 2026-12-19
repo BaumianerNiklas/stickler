@@ -42,7 +42,7 @@ Signal, iOS, sound, scheduled backups, URL downloads, animated background remova
 
 ## Milestone 2 verification
 
-The Samsung Android 17 share sheet listed the isolated build under More. Cancelling the temporary sticker prompt wrote no sticker. The mixed image/video batch showed separate destinations. After trimming a three-second video to about 1.5 seconds and confirming its two placeholders, WhatsApp accepted the pack and returned to the fixture sender. The phone disconnected before cleanup. The disposable package IDs are `dev.stickler.prototype.checks` and `dev.stickler.prototype.checks.test`.
+The Samsung Android 17 share sheet listed the isolated build under More. Cancelling the temporary sticker prompt wrote no sticker. The mixed image/video batch showed separate destinations. After trimming a three-second video to about 1.5 seconds and confirming its two placeholders, WhatsApp accepted the pack and returned to the fixture sender. Both test packages were removed during the milestone 7 phone check. The disposable package IDs were `dev.stickler.prototype.checks` and `dev.stickler.prototype.checks.test`.
 
 For manual reproduction, build with `./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest` and install both debug APKs on a clean target. Run `adb shell am start -S -n dev.stickler.prototype.checks.test/dev.stickler.fixtures.SenderActivity --es mode mixed --ez chooser true`. Other modes are `still`, `gif` and `video`. The sender only shares bundled fixtures and is excluded from normal builds.
 
@@ -70,10 +70,18 @@ Manual checks covered light and dark themes, 160% and 200% font sizes, duplicate
 
 ### Limits of these checks
 
-- The [phone findings](prototype-results.md) and milestone 2 share test predate the final build. WhatsApp was absent on the emulator. Repeat adding, updating and removing a pack on the phone. Inspect chat playback and automatic refresh separately.
+- WhatsApp was absent on the emulator. See the [earlier phone findings](prototype-results.md) and the milestone 7 phone check below. Chat playback and automatic refresh remain unverified.
 - Screen reader speech and gesture navigation still need a TalkBack session. Low storage was simulated by injecting an I/O failure. No device was filled to capacity.
 - A universal debug APK includes four native architectures. Its size does not measure a per-device download. Check the 40 MB target, frame pacing on a populated grid and conversion speed on representative hardware before distribution.
 - Animated still-image formats longer than ten seconds need external trimming. Re-encoding can reduce frame rate or smooth variable delays. Long videos support an explicit trim selection. Platform codec support varies.
 - A validated restore commits library changes in Room and then writes preferences to DataStore separately. A device failure between the two can leave restored stickers with the previous preferences.
 
 Three cold starts of the final debug APK with three stickers in two packs took 722, 597 and 657 ms according to Android's activity manager. These measure first display on the emulator. The signed universal APK was 56,027,802 bytes. Both the merged manifest and the packaged APK omitted INTERNET. Lint reported zero errors and 24 warnings.
+
+## Milestone 7 phone check
+
+On 2026-12-19, Samsung SM-S931B, Android 17 (API 37), WhatsApp 2.27.1.13, Stickler 0.1-prototype debug from commit 84ca9e7. All 27 isolated tests and both restart phases passed. Converting the three-second flower clip took 2,956 ms and the 2,569 ms portrait clip took 2,362 ms. These are single runs.
+
+The isolated test sender shared a GIF. After consent to two temporary stickers, WhatsApp offered to add Stickler Animated. The previous pack was no longer installed. After addition, sharing the flower video replaced one mascot. WhatsApp offered Update. After confirming, reopening the pack showed Remove without a pending update. After explicit removal and confirmation, reopening showed Add to your stickers again. No messages were sent.
+
+Both isolated packages were uninstalled. The normal app's empty library contained 24 unreferenced prototype placeholders in its private files. Those were removed. The installed normal APK matched the local debug APK by SHA-256. Android resolved the normal build for single-image and multiple-video shares.
