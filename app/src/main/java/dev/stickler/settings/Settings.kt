@@ -15,7 +15,7 @@ enum class Theme {
 
 data class PreferencesSnapshot(
     val theme: Theme = Theme.SYSTEM,
-    val dynamic: Boolean = true,
+    val dynamic: Boolean = false,
     val outline: Int = 0,
     val autoCutout: Boolean = false,
 )
@@ -30,7 +30,7 @@ class Settings(context: Context) {
         store.data.map { prefs ->
             PreferencesSnapshot(
                 Theme.entries.find { it.name == prefs[themeKey] } ?: Theme.SYSTEM,
-                prefs[dynamicKey] ?: true,
+                prefs[dynamicKey] ?: false,
                 prefs[outlineKey] ?: 0,
                 prefs[cutoutKey] ?: false,
             )

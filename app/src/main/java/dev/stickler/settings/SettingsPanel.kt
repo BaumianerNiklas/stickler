@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.stickler.backup.*
+import dev.stickler.design.*
 import dev.stickler.library.Pack
 import dev.stickler.stickler
 import java.io.File
@@ -115,18 +116,25 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Theme.entries.forEach { option ->
-                            FilterChip(
-                                values.theme == option,
-                                { save(values.copy(theme = option)) },
-                                {
-                                    Text(
-                                        option.name.lowercase().replaceFirstChar { it.uppercase() }
-                                    )
-                                },
-                            )
+                    Column {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Theme.entries.forEach { option ->
+                                PaperTab(
+                                    option.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    option.ordinal,
+                                    values.theme == option,
+                                    { save(values.copy(theme = option)) },
+                                    Modifier.widthIn(min = 92.dp),
+                                )
+                            }
                         }
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     if (android.os.Build.VERSION.SDK_INT >= 31)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,6 +181,7 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                             }
                         },
                         enabled = !busy,
+                        shape = MaterialTheme.shapes.small,
                     ) {
                         Text("Clear cache")
                     }
@@ -181,9 +190,7 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     Text(
                         "A ZIP contains stickers, pack details and settings. Anyone with the file can view them."
                     )
-                    Button({ backup.launch("Stickler.zip") }, enabled = !busy) {
-                        Text("Save backup")
-                    }
+                    PeelButton("Save backup", { backup.launch("Stickler.zip") }, enabled = !busy)
                     OutlinedButton(
                         {
                             restore.launch(
@@ -195,6 +202,7 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                             )
                         },
                         enabled = !busy,
+                        shape = MaterialTheme.shapes.small,
                     ) {
                         Text("Restore backup")
                     }

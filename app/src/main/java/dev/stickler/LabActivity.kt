@@ -7,9 +7,7 @@ import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,10 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.stickler.design.*
 import dev.stickler.editor.Editor
 import dev.stickler.library.*
 import dev.stickler.media.webpFrames
@@ -179,30 +181,30 @@ class LabActivity : ComponentActivity() {
                         else rows
                     }
             }
+        val compact =
+            LocalWindowInfo.current.containerSize.height <
+                with(LocalDensity.current) { 480.dp.roundToPx() }
+        val showImport = selection.isEmpty() && grid.isNotEmpty()
         Scaffold(
             snackbarHost = { SnackbarHost(snack) },
-            floatingActionButton = {
-                if (selection.isEmpty() && packs.isNotEmpty())
-                    ExtendedFloatingActionButton(onClick = { choose() }) { Text("＋  Add") }
-            },
+            floatingActionButtonPosition = if (compact) FabPosition.End else FabPosition.Center,
+            floatingActionButton = { if (showImport) ImportButton(::choose) },
         ) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets)) {
+            Column(
+                Modifier.fillMaxSize().padding(insets).dotPaper(MaterialTheme.colorScheme.onSurface)
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selection.isEmpty()) {
-                        Text(
-                            "Stickler",
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineLarge,
-                        )
-                        TextButton({ panel = "settings" }) { Text("Settings") }
+                        LibraryTitle { panel = "settings" }
                     } else {
                         TextButton({ dismiss() }) { Text("Cancel") }
                         Text(
-                            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f)
-                                selection.size.toString()
+                            if (LocalDensity.current.fontScale > 1.4f) selection.size.toString()
                             else "${selection.size} selected",
                             Modifier.weight(1f).semantics {
                                 contentDescription = "${selection.size} selected"
@@ -221,32 +223,7 @@ class LabActivity : ComponentActivity() {
                     }
                 }
                 if (selection.isEmpty())
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        item { FilterChip(current == null, { filter = null }, { Text("All") }) }
-                        items(packs, key = { it.id }) { pack ->
-                            FilterChip(
-                                pack == current,
-                                { filter = pack.id },
-                                { Text(pack.name) },
-                                leadingIcon =
-                                    if (pack.personal.isEmpty()) null
-                                    else {
-                                        {
-                                            Artwork(
-                                                Sticker(pack, pack.cover ?: pack.personal.first()),
-                                                Modifier.size(24.dp),
-                                                "Pack icon",
-                                                false,
-                                            )
-                                        }
-                                    },
-                            )
-                        }
-                        item { AssistChip({ panel = "create" }, { Text("+ New pack") }) }
-                    }
+                    PackTabs(packs, current, { filter = it }, { panel = "create" })
                 if (current != null && selection.isEmpty())
                     Row(
                         Modifier.padding(horizontal = 16.dp),
@@ -273,7 +250,10 @@ class LabActivity : ComponentActivity() {
                         }
                     }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (grid.isEmpty())
+                if (
+                    grid.isEmpty() &&
+                        (current?.personal?.isEmpty() ?: packs.all { it.personal.isEmpty() })
+                )
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
                         verticalArrangement = Arrangement.Center,
@@ -285,20 +265,28 @@ class LabActivity : ComponentActivity() {
                             if (current == null) "Make your first sticker"
                             else "This pack is empty",
                             style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             if (current == null)
                                 "Share a photo, GIF or video to Stickler, or choose one here."
-                            else "Move stickers here or choose this pack when you import."
+                            else "Move stickers here or choose this pack when you import.",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(18.dp))
-                        Button({ choose() }) { Text("Choose photos and videos") }
+                        PeelButton("Choose photos and videos", ::choose)
                     }
                 else
                     LazyVerticalGrid(
-                        GridCells.Adaptive(84.dp),
-                        contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, 100.dp),
+                        GridCells.Adaptive(82.dp),
+                        modifier =
+                            Modifier.padding(
+                                bottom = if (showImport && !compact) 92.dp else 0.dp,
+                                end = if (showImport && compact) 88.dp else 0.dp,
+                            ),
+                        contentPadding = PaddingValues(8.dp, 16.dp, 8.dp, 6.dp),
                     ) {
                         items(grid, key = { it.filename }) { sticker ->
                             val chosen = sticker.filename in selection
@@ -327,10 +315,20 @@ class LabActivity : ComponentActivity() {
                             ) {
                                 Artwork(
                                     sticker,
-                                    Modifier.fillMaxSize().padding(7.dp),
+                                    Modifier.fillMaxSize().padding(4.dp),
                                     "${if(sticker.pack.animated) "Animated sticker" else "Sticker"} ${sticker.pack.personal.indexOf(sticker.filename)+1} in ${sticker.pack.name}",
                                 )
-                                if (chosen) Text("✓", Modifier.align(Alignment.TopEnd))
+                                if (chosen)
+                                    Text(
+                                        "✓",
+                                        Modifier.align(Alignment.TopEnd)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary,
+                                                androidx.compose.foundation.shape.CircleShape,
+                                            )
+                                            .padding(horizontal = 6.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
                             }
                         }
                     }
@@ -379,18 +377,29 @@ class LabActivity : ComponentActivity() {
         detail?.let { s ->
             val p = s.pack
             val index = p.personal.indexOf(s.filename)
-            ModalBottomSheet(onDismissRequest = { detail = null }) {
+            ModalBottomSheet(
+                onDismissRequest = { detail = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            ) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Artwork(s, Modifier.size(200.dp), "Sticker preview")
-                    TextButton({
-                        editing = s
-                        detail = null
-                    }) {
-                        Text("Edit sticker")
+                    Box(
+                        Modifier.fillMaxWidth().dotPaper(MaterialTheme.colorScheme.onSurface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Artwork(s, Modifier.size(200.dp), "Sticker preview")
                     }
+                    Spacer(Modifier.height(12.dp))
+                    PeelButton(
+                        "Edit sticker",
+                        {
+                            editing = s
+                            detail = null
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
                     TextButton({
                         exportName = s.filename
                         detail = null

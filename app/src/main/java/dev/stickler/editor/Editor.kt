@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.stickler.design.*
 import dev.stickler.media.*
 import dev.stickler.stickler
 import kotlinx.coroutines.*
@@ -243,14 +244,16 @@ fun Editor(
                 }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    for (name in
-                        listOf("Frame", "Outline", "Text") +
-                            if (motion) listOf("Motion") else listOf("Cutout")) {
-                        FilterChip(tab == name, { tab = name }, { Text(name) })
+                    val tools =
+                        listOf("Frame", "Outline", "Text", if (motion) "Motion" else "Cutout")
+                    tools.forEachIndexed { index, name ->
+                        PaperTab(name, index, tab == name, { tab = name })
                     }
                 }
+                HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
                 Column(
                     Modifier.fillMaxWidth()
                         .heightIn(max = 206.dp)
@@ -259,7 +262,11 @@ fun Editor(
                     when (tab) {
                         "Cutout" -> {
                             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                Button({ isolate(256, 256) }, enabled = !busy) {
+                                Button(
+                                    { isolate(256, 256) },
+                                    enabled = !busy,
+                                    shape = MaterialTheme.shapes.small,
+                                ) {
                                     Text("Remove background")
                                 }
                                 TextButton(
@@ -484,17 +491,19 @@ fun Editor(
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
                     if (existing || batch)
                         TextButton({ submit(true) }, enabled = !busy) {
                             Text(if (existing) "Save as new" else "Apply styling to all")
                         }
-                    Button(
+                    PeelButton(
+                        if (existing) "Save changes" else "Apply",
                         { submit(false) },
-                        enabled = !busy && (!existing || (edit.extract == null)),
-                    ) {
-                        Text(if (existing) "Save changes" else "Apply")
-                    }
+                        enabled = !busy && (!existing || edit.extract == null),
+                    )
                 }
             }
         }

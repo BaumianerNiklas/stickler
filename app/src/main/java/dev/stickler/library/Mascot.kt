@@ -10,7 +10,7 @@ internal fun mascot(wink: Boolean, animated: Boolean): Output {
         val canvas = Canvas(bitmap)
         canvas.translate(256f, 256f - lift)
         canvas.rotate(if (wink) 9f - lift / 3 else -9f + lift / 3)
-        val ink = Color.rgb(53, 19, 52)
+        val blue = Color.rgb(9, 44, 222)
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 strokeJoin = Paint.Join.ROUND
@@ -26,7 +26,7 @@ internal fun mascot(wink: Boolean, animated: Boolean): Output {
         paint.strokeWidth = 34f
         canvas.drawPath(face, paint)
         paint.style = Paint.Style.FILL
-        paint.color = if (wink) Color.rgb(255, 215, 97) else Color.rgb(255, 249, 242)
+        paint.color = if (wink) Color.rgb(255, 232, 153) else blue
         canvas.drawPath(face, paint)
         val fold =
             Path().apply {
@@ -34,10 +34,9 @@ internal fun mascot(wink: Boolean, animated: Boolean): Output {
                 quadTo(17f, 17f, 191f, 51f)
                 close()
             }
-        paint.color = Color.rgb(255, 151, 177)
+        paint.color = Color.rgb(211, 221, 255)
         canvas.drawPath(fold, paint)
-        for (x in listOf(-92f, 92f)) canvas.drawOval(x - 31, 0f, x + 31, 29f, paint)
-        paint.color = ink
+        paint.color = if (wink) blue else Color.WHITE
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 10f
         canvas.drawPath(face, paint)
@@ -58,7 +57,7 @@ internal fun mascot(wink: Boolean, animated: Boolean): Output {
         canvas.drawPath(
             Path().apply {
                 moveTo(-63f, 23f)
-                quadTo(-26f, if (wink) 98f else 73f, 19f, 28f)
+                quadTo(-14f, if (wink) 109f else 94f, 52f, 18f)
             },
             paint,
         )

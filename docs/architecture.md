@@ -1,6 +1,6 @@
 # Stickler architecture
 
-Build a native Android app in Kotlin with Jetpack Compose, Material 3, coroutines and Flow. Support Android 10 (API 29) and later. Target the latest stable SDK at implementation time. The project license is GPL-3.0-or-later.
+Build a native Android app in Kotlin with Jetpack Compose, coroutines and Flow. The Peel design uses custom Compose drawing for paper, tabs and curled corners. Material 3 supplies underlying controls, dialogs and theme support. Support Android 10 (API 29) and later. Target the latest stable SDK at implementation time. The project license is GPL-3.0-or-later.
 
 ## Application boundaries
 

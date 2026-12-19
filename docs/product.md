@@ -8,22 +8,22 @@ Share one or more files to Stickler or select them inside the app. Preserve the 
 
 Stickler fills separate automatic packs for still and animated stickers and starts a new pack when one fills up. Users can also create and manage individual packs in the app. Nobody needs to choose a pack to get started.
 
-A preview offers **Add to WhatsApp**, **Edit** and **Change pack**. Default to automatic placement. No naming step is required.
+A single-sticker preview puts **Edit** in the header and a split circle below the artwork to switch preview backgrounds. Show the destination with its pack icon and **Change pack** when another destination is available. Put **Add to WhatsApp** above the local save option. Default to automatic placement. No naming step is required.
 
 When opened from the share sheet, show a lightweight overlay over the originating app. Return there after successful addition. Show the source immediately while conversion runs, then switch to the compressed preview. Show progress for noticeable waits and per-item progress and cancellation for batches.
 
 ## Design and navigation
 
-Keep the name Stickler. Use Material 3 with rounded controls, generous spacing and dynamic colors by default. Provide a fallback palette and system, light and dark themes. Use subtle transitions and haptics for selection and confirmation. Avoid artificial delays and splash animations.
+Stickler uses the Peel design. The light theme pairs cobalt actions with warm dotted paper and pastel divider tabs. The dark theme uses deep blue-gray paper and lighter blue actions. Follow the system theme by default and offer light, dark and optional system colors. Keep paper textures and curled corners in the interface. Never add them to imported media. Use subtle transitions and haptics for selection and confirmation. Avoid artificial delays and splash animations.
 
 Use an original sticker character with a peeling corner for the app icon, empty states and temporary stickers. The empty library shows the character, a short explanation and an import button. Skip onboarding and explain restrictions when encountered.
 
 Opening Stickler directly shows one screen with no bottom navigation.
 
-- Put the title and settings in the top bar. Below it, show a horizontal strip with All and individual pack icons for filtering and pack management.
+- Put the peeling smiley, Stickler wordmark and settings gear in the top bar. Below it, show a scrollable row of tabs for All and each named pack, followed by New pack. Selecting a pack reveals its count, type, management and WhatsApp actions.
 - Show personal stickers newest first in an adaptive grid, typically four columns. Omit cards, borders, filenames and labels. Play visible animations unless reduced motion is enabled.
 - Tap a sticker to open a bottom sheet with a large preview and actions to edit, move, save to device or delete. Long-press for bulk selection.
-- Use a floating + button to import media.
+- Center a peeled + button below the grid to import media. In short windows, move it to the side.
 
 Omit search, text recognition, emoji associations and a separate favorites list.
 

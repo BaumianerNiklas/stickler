@@ -17,14 +17,26 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.stickler.R
+import dev.stickler.design.*
 import dev.stickler.editor.Editor
+import dev.stickler.library.Artwork
 import dev.stickler.library.Destination
+import dev.stickler.library.Sticker
+import dev.stickler.settings.Night
+import dev.stickler.settings.Paper
 import dev.stickler.settings.SticklerTheme
 import dev.stickler.stickler
 import dev.stickler.whatsapp.installIntent
@@ -38,7 +50,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         session.start(intent)
         setContent {
-            SticklerTheme {
+            SticklerTheme(overlay = true) {
                 ShareSheet(session, MaterialTheme.colorScheme.surface.luminance() < .5f)
             }
         }
@@ -58,7 +70,9 @@ class ShareActivity : ComponentActivity() {
             }
         }
         var warning by remember { mutableStateOf<Destination?>(null) }
-        var previewDark by rememberSaveable { mutableStateOf(dark) }
+        var previewOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+        val previewDark = previewOverride ?: dark
+        val togglePreview = { previewOverride = !previewDark }
         var launched by rememberSaveable { mutableStateOf(false) }
         val install =
             rememberLauncherForActivityResult(StartActivityForResult()) { result ->
@@ -114,41 +128,32 @@ class ShareActivity : ComponentActivity() {
                 dismissButton = { TextButton({ warning = null }) { Text("Cancel") } },
             )
         }
-        val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.6f
+        val single = state.items.singleOrNull()
         val ready = !state.working && state.sending == null
         val editable = ready && state.saved.isEmpty()
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            val height = (maxHeight - 306.dp).coerceIn(156.dp, 520.dp)
             Surface(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        if (largeText) Text("Stickler", style = MaterialTheme.typography.titleLarge)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (!largeText)
-                                Text(
-                                    "Stickler",
-                                    Modifier.weight(1f),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                            TextButton({ previewDark = !previewDark }) {
-                                Text(if (previewDark) "Light preview" else "Dark preview")
-                            }
-                            TextButton({ finish() }) {
-                                Text(if (state.saved.isEmpty()) "Cancel" else "Done")
-                            }
-                        }
+                        PreviewHeader(
+                            single,
+                            editable,
+                            state.saved.isNotEmpty(),
+                            previewDark,
+                            toggle = togglePreview,
+                            edit = { editing = it },
+                            close = { finish() },
+                        )
                     }
                     if (state.working)
                         item {
@@ -162,7 +167,11 @@ class ShareActivity : ComponentActivity() {
                         }
                     items(state.items, key = { it.index }) { item ->
                         Column {
-                            Preview(item, previewDark, state.items.size == 1)
+                            Preview(item, previewDark, if (single != null) height else 144.dp)
+                            if (single != null)
+                                Box(Modifier.align(Alignment.CenterHorizontally)) {
+                                    BackgroundToggle(previewDark, togglePreview)
+                                }
                             if (state.duplicate(item)) Text("Already included • no extra copy")
                             if (editable && state.items.size == 1)
                                 state.original(item)?.let { original ->
@@ -180,7 +189,7 @@ class ShareActivity : ComponentActivity() {
                                         Text("Move existing sticker")
                                     }
                                 }
-                            if (editable && item.result != null)
+                            if (editable && single == null && item.result != null)
                                 TextButton({ editing = item }) { Text("Edit") }
                             if (item.selection != null && editable)
                                 Trim(item) { state.retry(item, it) }
@@ -207,66 +216,22 @@ class ShareActivity : ComponentActivity() {
                             val done = id in state.completed
                             val count = group.items.size
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                HorizontalDivider()
+                                DestinationRow(state, group, editable && !exists)
+                                if (single == null || done || saved || exists)
                                     Text(
-                                        group.pack.name,
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleMedium,
+                                        when {
+                                            done -> "Done"
+                                            exists -> "Already saved in this pack"
+                                            saved -> "Saved locally"
+                                            else ->
+                                                "$count new ${if(count==1) "sticker" else "stickers"}"
+                                        }
                                     )
-                                    if (editable && !exists) {
-                                        var menu by remember { mutableStateOf(false) }
-                                        val options = state.options(group)
-                                        if (options.isNotEmpty() || !group.pack.automatic)
-                                            Box {
-                                                TextButton({ menu = true }) { Text("Change pack") }
-                                                DropdownMenu(menu, { menu = false }) {
-                                                    DropdownMenuItem(
-                                                        { Text("Automatic") },
-                                                        {
-                                                            menu = false
-                                                            state.choose(group, null)
-                                                        },
-                                                    )
-                                                    options.forEach { pack ->
-                                                        DropdownMenuItem(
-                                                            {
-                                                                Text(
-                                                                    if (
-                                                                        pack.personal.size + count >
-                                                                            30
-                                                                    )
-                                                                        "Start another pack for ${pack.name}"
-                                                                    else pack.name
-                                                                )
-                                                            },
-                                                            {
-                                                                menu = false
-                                                                state.choose(group, pack)
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                    }
-                                }
-                                Text(
-                                    when {
-                                        done -> "Done"
-                                        exists -> "Already saved in this pack"
-                                        saved -> "Saved locally"
-                                        else ->
-                                            "$count new ${if(count==1) "sticker" else "stickers"}"
-                                    }
-                                )
-                                if (!done && !saved && !exists && !group.pack.published)
-                                    TextButton(
-                                        { state.submit(group, false, true) },
-                                        enabled = ready,
-                                    ) {
-                                        Text("Save in Stickler only")
-                                    }
                                 if (!done)
-                                    Button(
+                                    PeelButton(
+                                        if (saved || exists) "Open in WhatsApp"
+                                        else "Add to WhatsApp",
                                         {
                                             if (
                                                 !saved &&
@@ -277,12 +242,20 @@ class ShareActivity : ComponentActivity() {
                                                 warning = group
                                             else state.submit(group, false)
                                         },
-                                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                        Modifier.fillMaxWidth(),
+                                        enabled = ready,
+                                        icon = { Icon(painterResource(R.drawable.whatsapp), null) },
+                                    )
+                                if (!done && !saved && !exists && !group.pack.published)
+                                    TextButton(
+                                        { state.submit(group, false, true) },
+                                        modifier = Modifier.align(Alignment.CenterHorizontally),
                                         enabled = ready,
                                     ) {
                                         Text(
-                                            if (saved || exists) "Open in WhatsApp"
-                                            else "Add to WhatsApp"
+                                            "Save in Stickler only",
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center,
                                         )
                                     }
                             }
@@ -294,15 +267,135 @@ class ShareActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Preview(item: Item, dark: Boolean, single: Boolean) {
+private fun DestinationRow(state: ShareSession, group: Destination, canChange: Boolean) {
+    val count = group.items.size
+    Row(Modifier.heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+        val cover = group.pack.cover ?: group.pack.personal.firstOrNull()
+        val thumbnail = Modifier.size(36.dp)
+        if (cover != null) Artwork(Sticker(group.pack, cover), thumbnail, "Pack icon", false)
+        else
+            state.items
+                .firstOrNull { it.index == group.items.first() }
+                ?.result
+                ?.let { Image(it.preview.asImageBitmap(), null, thumbnail) }
+        Spacer(Modifier.width(10.dp))
+        Text(group.pack.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        if (canChange) {
+            var menu by remember { mutableStateOf(false) }
+            val options = state.options(group)
+            if (options.isNotEmpty() || !group.pack.automatic)
+                Box {
+                    TextButton({ menu = true }) {
+                        Text("Change pack")
+                        Spacer(Modifier.width(8.dp))
+                        val color = LocalContentColor.current
+                        Canvas(Modifier.size(7.dp, 12.dp)) {
+                            drawLine(color, Offset.Zero, Offset(size.width, center.y), 2.dp.toPx())
+                            drawLine(
+                                color,
+                                Offset(0f, size.height),
+                                Offset(size.width, center.y),
+                                2.dp.toPx(),
+                            )
+                        }
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(
+                            { Text("Automatic") },
+                            {
+                                menu = false
+                                state.choose(group, null)
+                            },
+                        )
+                        options.forEach { pack ->
+                            DropdownMenuItem(
+                                {
+                                    Text(
+                                        if (pack.personal.size + count > 30)
+                                            "Start another pack for ${pack.name}"
+                                        else pack.name
+                                    )
+                                },
+                                {
+                                    menu = false
+                                    state.choose(group, pack)
+                                },
+                            )
+                        }
+                    }
+                }
+        }
+    }
+}
+
+@Composable
+private fun PreviewHeader(
+    single: Item?,
+    editable: Boolean,
+    saved: Boolean,
+    previewDark: Boolean,
+    toggle: () -> Unit,
+    edit: (Item) -> Unit,
+    close: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (!saved) {
+            IconButton(close, Modifier.width(64.dp)) {
+                val ink = MaterialTheme.colorScheme.onSurface
+                Canvas(Modifier.size(18.dp).semantics { contentDescription = "Cancel" }) {
+                    drawLine(
+                        ink,
+                        Offset.Zero,
+                        Offset(size.width, size.height),
+                        2.dp.toPx(),
+                        StrokeCap.Round,
+                    )
+                    drawLine(
+                        ink,
+                        Offset(size.width, 0f),
+                        Offset(0f, size.height),
+                        2.dp.toPx(),
+                        StrokeCap.Round,
+                    )
+                }
+            }
+        } else TextButton(close) { Text("Done") }
+        Text(
+            if (single != null) "New sticker" else "New stickers",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+        if (single == null) BackgroundToggle(previewDark, toggle)
+        else if (editable && single.result != null) TextButton({ edit(single) }) { Text("Edit") }
+        else Spacer(Modifier.width(64.dp))
+    }
+}
+
+@Composable
+private fun BackgroundToggle(dark: Boolean, toggle: () -> Unit) {
+    IconButton(
+        toggle,
+        Modifier.width(64.dp).semantics {
+            contentDescription = if (dark) "Light preview" else "Dark preview"
+        },
+    ) {
+        Canvas(Modifier.size(25.dp)) {
+            drawCircle(Color.White)
+            drawArc(Color.Black, if (dark) -90f else 90f, 180f, true)
+            drawCircle(if (dark) Color.White else Color.Black, style = Stroke(1.6.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun Preview(item: Item, dark: Boolean, height: Dp) {
     val result = item.result
     Box(
         Modifier.fillMaxWidth()
-            .height(if (single) 230.dp else 128.dp)
-            .background(
-                if (dark) Color(0xff20212a) else Color(0xfff1eef3),
-                RoundedCornerShape(18.dp),
-            ),
+            .height(height)
+            .background(if (dark) Night else Paper, RoundedCornerShape(12.dp))
+            .dotPaper(if (dark) Paper else Night),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -333,7 +426,7 @@ private fun Preview(item: Item, dark: Boolean, single: Boolean) {
                 }
             item.source != null -> Image(item.source.asImageBitmap(), "Source preview")
             item.problem == null -> CircularProgressIndicator()
-            else -> Text("Item ${item.index+1}")
+            else -> Text("Item ${item.index+1}", color = if (dark) Paper else Night)
         }
     }
 }

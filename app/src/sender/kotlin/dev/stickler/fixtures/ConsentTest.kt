@@ -1,9 +1,14 @@
 package dev.stickler.fixtures
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.stickler.LabActivity
+import dev.stickler.library.customPack
+import dev.stickler.media.still
 import dev.stickler.stickler
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,7 +24,11 @@ class ConsentTest {
             val root = runner.uiAutomation.rootInActiveWindow
             if (root?.packageName == app.packageName) {
                 fun locate(view: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                    if (view.text?.toString() == label) return view
+                    if (
+                        view.text?.toString() == label ||
+                            view.contentDescription?.toString() == label
+                    )
+                        return view
                     for (i in 0 until view.childCount) {
                         val child = view.getChild(i) ?: continue
                         locate(child)?.let {
@@ -48,6 +57,30 @@ class ConsentTest {
     }
 
     @Test
+    fun libraryTabsAndSettings() {
+        check(app.packageName.endsWith(".checks") && app.packs.all().isEmpty())
+        try {
+            val image =
+                runner.context.assets.open("still.png").use { BitmapFactory.decodeStream(it) }
+            val sticker = still(image)
+            app.packs.append(customPack("Pets", false), listOf(sticker), false, localOnly = true)
+            app.startActivity(
+                Intent(app, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            find("Add stickers", true)
+            click("Pets")
+            find("1/30 · Still")
+            click("All")
+            click("Settings")
+            find("Appearance")
+            click("Done")
+            find("Add stickers", true)
+        } finally {
+            app.packs.reconcile(app.packs.all(), emptyList())
+        }
+    }
+
+    @Test
     fun cancelThenSaveDraft() {
         check(app.packageName.endsWith(".checks") && app.packs.all().isEmpty())
         try {
@@ -57,8 +90,16 @@ class ConsentTest {
                         runner.context.packageName,
                         "dev.stickler.fixtures.SenderActivity",
                     )
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // A previous run may have left the sender underneath the preview.
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             )
+            find("New sticker")
+            find("Edit", true)
+            val dark =
+                app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                    Configuration.UI_MODE_NIGHT_YES
+            click(if (dark) "Light preview" else "Dark preview")
+            click(if (dark) "Dark preview" else "Light preview")
             click("Add to WhatsApp")
             find("WhatsApp needs 3 stickers")
             click("Cancel")

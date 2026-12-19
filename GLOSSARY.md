@@ -28,7 +28,10 @@ A temporary **sticker** used with permission to bring a **sticker pack** up to W
 A **sticker pack** the user has added to WhatsApp.
 
 **Pack icon**:
-The still image that identifies a **sticker pack** in the sticker tray.
+The still image that identifies a **sticker pack** in the sticker tray and import preview.
+
+**Pack tab**:
+A named divider that filters the library to a single **sticker pack** and reveals its management actions. The All tab clears the filter.
 
 **Draft pack**:
 A local **sticker pack** that Stickler does not expose to WhatsApp. It can contain fewer than three personal stickers without any temporary stickers.

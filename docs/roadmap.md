@@ -85,3 +85,9 @@ On 2026-12-19, Samsung SM-S931B, Android 17 (API 37), WhatsApp 2.27.1.13, Stickl
 The isolated test sender shared a GIF. After consent to two temporary stickers, WhatsApp offered to add Stickler Animated. The previous pack was no longer installed. After addition, sharing the flower video replaced one mascot. WhatsApp offered Update. After confirming, reopening the pack showed Remove without a pending update. After explicit removal and confirmation, reopening showed Add to your stickers again. No messages were sent.
 
 Both isolated packages were uninstalled. The normal app's empty library contained 24 unreferenced prototype placeholders in its private files. Those were removed. The installed normal APK matched the local debug APK by SHA-256. Android resolved the normal build for single-image and multiple-video shares.
+
+## Peel design verification
+
+On 2026-12-19, the Android 15 (API 35) arm64 emulator ran Stickler 0.1-prototype in airplane mode at 1080 × 2160 and 440 dpi. The isolated UI suite passed all 28 tests and both restart phases in light and dark mode. The two UI tests also passed consecutively on the same installation after switching themes. They exercise pack tabs, Settings, preview background changes, cancellation of temporary stickers and saving a draft.
+
+Manual checks included a 24-sticker library in three packs, landscape layout, selection and import at 200% font size, and changing the destination after editing an outline. The sample library was disposable. The normal debug APK and merged manifest omitted INTERNET. WhatsApp was absent on this emulator.
