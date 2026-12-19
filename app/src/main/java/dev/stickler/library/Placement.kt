@@ -15,7 +15,7 @@ internal fun packName(id: String): String {
 
 data class Destination(val pack: Pack, val items: List<Int>) {
     val fillers
-        get() = if (pack.personal.isEmpty()) (3 - items.size).coerceAtLeast(0) else 0
+        get() = if (!pack.published) (pack.missing - items.size).coerceAtLeast(0) else 0
 }
 
 // Plan against a snapshot. Empty destinations aren't published until the user confirms.
@@ -26,7 +26,7 @@ fun destinations(packs: List<Pack>, inputs: Map<Int, Boolean>): List<Destination
             packs
                 .filter { it.animated == motion && automaticNumber(it.id) != null }
                 .sortedByDescending { automaticNumber(it.id) }
-        val available = series.filter { it.personal.size < 30 }.iterator()
+        val available = series.filter { it.automatic && it.personal.size < 30 }.iterator()
         var number = series.firstOrNull()?.let { automaticNumber(it.id)!! } ?: 0
         var position = 0
         while (position < indices.size) {

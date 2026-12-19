@@ -25,7 +25,8 @@ class PackProvider : ContentProvider() {
     ): MatrixCursor {
         val path = uri.pathSegments
         val rows =
-            if (path.size == 1) packs.all() else listOfNotNull(path.getOrNull(1)?.let(packs::get))
+            if (path.size == 1) packs.all().filter { it.published }
+            else listOfNotNull(path.getOrNull(1)?.let(packs::get)?.takeIf { it.published })
         val cursor =
             when {
                 path.size in 1..2 && path[0] == "metadata" ->
@@ -87,7 +88,7 @@ class PackProvider : ContentProvider() {
         val path = uri.pathSegments
         if (mode != "r" || path.size != 3 || path[0] != "stickers_asset")
             throw FileNotFoundException()
-        val pack = packs.get(path[1]) ?: throw FileNotFoundException()
+        val pack = packs.get(path[1])?.takeIf { it.published } ?: throw FileNotFoundException()
         if (path[2] != pack.icon && path[2] !in pack.assets) throw FileNotFoundException()
         return ParcelFileDescriptor.open(
             packs.file(pack.id, path[2]),

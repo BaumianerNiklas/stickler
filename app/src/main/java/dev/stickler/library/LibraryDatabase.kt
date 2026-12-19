@@ -2,6 +2,8 @@ package dev.stickler.library
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "packs")
@@ -10,6 +12,9 @@ data class PackRow(
     val name: String,
     val animated: Boolean,
     val version: Long,
+    @ColumnInfo(defaultValue = "1") val automatic: Boolean,
+    @ColumnInfo(defaultValue = "1") val published: Boolean,
+    val cover: String?,
 )
 
 @Entity(
@@ -38,6 +43,9 @@ data class Contents(
             stickers.sortedBy { it.position }.map { it.filename },
             pack.animated,
             pack.name,
+            pack.automatic,
+            pack.published,
+            pack.cover,
         )
 }
 
@@ -59,21 +67,46 @@ interface LibraryDao {
 
     @Transaction
     fun replace(pack: Pack) {
-        if (pack.personal.isEmpty()) return delete(pack.id)
-        save(PackRow(pack.id, pack.name, pack.animated, pack.version))
+
+        save(
+            PackRow(
+                pack.id,
+                pack.name,
+                pack.animated,
+                pack.version,
+                pack.automatic,
+                pack.published,
+                pack.cover,
+            )
+        )
         clearMembers(pack.id)
         insert(pack.personal.mapIndexed { index, name -> StickerRow(name, pack.id, index) })
     }
 }
 
-@Database(entities = [PackRow::class, StickerRow::class], version = 1, exportSchema = true)
+@Database(entities = [PackRow::class, StickerRow::class], version = 2, exportSchema = true)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
 
     companion object {
         fun open(context: Context): LibraryDatabase {
             val db =
-                Room.databaseBuilder(context, LibraryDatabase::class.java, "library.db").build()
+                Room.databaseBuilder(context, LibraryDatabase::class.java, "library.db")
+                    .addMigrations(
+                        object : Migration(1, 2) {
+                            override fun migrate(db: SupportSQLiteDatabase) {
+                                db.execSQL(
+                                    "ALTER TABLE packs ADD COLUMN automatic INTEGER NOT NULL DEFAULT 1"
+                                )
+                                db.execSQL(
+                                    "ALTER TABLE packs ADD COLUMN published INTEGER NOT NULL DEFAULT 1"
+                                )
+                                db.execSQL("ALTER TABLE packs ADD COLUMN cover TEXT")
+                                db.execSQL("UPDATE packs SET automatic=0 WHERE id LIKE 'test%'")
+                            }
+                        }
+                    )
+                    .build()
             // Import the original lab index in place. A retry after a crash is idempotent.
             val legacy = context.getSharedPreferences("lab", Context.MODE_PRIVATE)
             val rows = legacy.all

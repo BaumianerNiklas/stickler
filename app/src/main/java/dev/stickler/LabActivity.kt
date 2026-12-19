@@ -1,23 +1,24 @@
 package dev.stickler
 
 import android.content.Intent
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Bundle
-import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.*
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import dev.stickler.library.*
-import dev.stickler.media.*
 import dev.stickler.settings.Theme
 import dev.stickler.sharing.ShareActivity
 import dev.stickler.whatsapp.installIntent
@@ -30,68 +31,26 @@ class LabActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val theme by stickler.settings.theme.collectAsState(Theme.SYSTEM)
-            val dark = theme == Theme.DARK || (theme == Theme.SYSTEM && isSystemInDarkTheme())
+            val dark = theme == Theme.DARK || theme == Theme.SYSTEM && isSystemInDarkTheme()
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-                Surface { Lab(theme) }
+                val library by store.changes.collectAsState(initial = null)
+                library?.let { Home(it, theme) }
             }
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Lab(theme: Theme) {
-        val library by store.changes.collectAsState(initial = null)
-        val packs = library ?: return LinearProgressIndicator()
-        var status by remember { mutableStateOf("Local packs • installation requires WhatsApp") }
-        var busy by remember { mutableStateOf(false) }
-        var pending by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    private fun Home(packs: List<Pack>, theme: Theme) {
         val scope = rememberCoroutineScope()
-        fun runJob(job: () -> String) {
-            if (busy) return
-            busy = true
-            scope.launch {
-                try {
-                    status = withContext(Dispatchers.IO) { job() }
-                } catch (e: Exception) {
-                    status = e.message ?: e.javaClass.simpleName
-                } finally {
-                    busy = false
-                }
-            }
-        }
-        fun confirm(message: String, action: () -> Unit) {
-            pending = message to action
-        }
-        fun add(convert: () -> Output) {
-            if (busy) return
-            busy = true
-            scope.launch {
-                val result =
-                    try {
-                        withContext(Dispatchers.IO) { convert() }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (e: Exception) {
-                        status = e.message ?: "Unable to decode media"
-                        return@launch
-                    } finally {
-                        busy = false
-                    }
-                val id = if (result.frames > 1) "motion" else "still"
-                val first = packs.none { it.id == id }
-                val save = {
-                    runJob {
-                        store.edit(id, result, consent = first)
-                        "Saved locally • ${result.bytes.size} bytes • ${result.frames} frames • ${result.durationMs} ms"
-                    }
-                }
-                if (first)
-                    confirm(
-                        "WhatsApp requires 3 stickers. Add 2 temporary stickers until you add more?",
-                        save,
-                    )
-                else save()
-            }
-        }
+        val snack = remember { SnackbarHostState() }
+        var filter by rememberSaveable { mutableStateOf<String?>(null) }
+        val current = packs.find { it.id == filter }
+        var selection by remember { mutableStateOf(setOf<String>()) }
+        var detail by remember { mutableStateOf<Sticker?>(null) }
+        var panel by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+        var busy by remember { mutableStateOf(false) }
         val pick =
             rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
                 if (uris.isNotEmpty())
@@ -103,172 +62,430 @@ class LabActivity : ComponentActivity() {
                         }
                     )
             }
+        fun choose() = pick.launch(arrayOf("image/*", "video/*"))
+        fun notice(text: String) {
+            scope.launch { snack.showSnackbar(text) }
+        }
         val install =
             rememberLauncherForActivityResult(StartActivityForResult()) {
-                status =
-                    if (it.resultCode == RESULT_OK) "WhatsApp accepted the pack. Check the tray."
-                    else
-                        it.data?.getStringExtra("validation_error")
-                            ?: "WhatsApp closed without confirming an addition or update."
+                notice(
+                    if (it.resultCode == RESULT_OK) "WhatsApp accepted the pack"
+                    else it.data?.getStringExtra("validation_error") ?: "Check the pack in WhatsApp"
+                )
             }
-        pending?.let { (message, action) ->
+        fun send(p: Pack) {
+            val intent = installIntent(store.authority, p)
+            if (intent.resolveActivity(packageManager) != null) install.launch(intent)
+            else notice("WhatsApp isn’t installed. Saved locally.")
+        }
+        fun dismiss() {
+            panel = ""
+            selection = emptySet()
+            detail = null
+        }
+        fun change(
+            after: List<Pack>,
+            consent: Boolean = false,
+            undo: Sticker? = null,
+            then: () -> Unit = {},
+        ) {
+            if (busy) return
+            busy = true
+            scope.launch {
+                try {
+                    val (bytes, snapshot) =
+                        withContext(Dispatchers.IO) {
+                            val bytes =
+                                undo?.let { store.file(it.pack.id, it.filename).readBytes() }
+                            store.reconcile(packs, after, consent)
+                            bytes to store.all()
+                        }
+                    dismiss()
+                    busy = false
+                    then()
+                    if (
+                        undo != null &&
+                            bytes != null &&
+                            snack.showSnackbar(
+                                "Sticker deleted",
+                                "Undo",
+                                duration = SnackbarDuration.Short,
+                            ) == SnackbarResult.ActionPerformed
+                    ) {
+                        withContext(Dispatchers.IO) {
+                            store.reconcile(snapshot, packs, true, mapOf(undo.filename to bytes))
+                        }
+                    }
+                } catch (e: TemporaryNeeded) {
+                    confirm =
+                        "WhatsApp needs three stickers. Fill the missing slots with temporary stickers? They’ll be replaced automatically." to
+                            {
+                                change(after, true, undo, then)
+                            }
+                } catch (e: Exception) {
+                    notice(e.message ?: "Change failed")
+                } finally {
+                    busy = false
+                }
+            }
+        }
+        fun select(name: String) {
+            selection = if (name in selection) selection - name else selection + name
+        }
+        BackHandler(selection.isNotEmpty() || filter != null) {
+            if (selection.isNotEmpty()) dismiss() else filter = null
+        }
+        val grid by
+            produceState<List<Sticker>>(emptyList(), packs, current) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        val rows =
+                            (current?.let { listOf(it) } ?: packs).flatMap { pack ->
+                                pack.personal.map { Sticker(pack, it) }
+                            }
+                        if (current == null)
+                            rows.sortedByDescending {
+                                store.file(it.pack.id, it.filename).lastModified()
+                            }
+                        else rows
+                    }
+            }
+        Scaffold(
+            snackbarHost = { SnackbarHost(snack) },
+            floatingActionButton = {
+                if (selection.isEmpty() && packs.isNotEmpty())
+                    ExtendedFloatingActionButton(onClick = { choose() }) { Text("＋  Add") }
+            },
+        ) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selection.isEmpty()) {
+                        Text(
+                            "Stickler",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineLarge,
+                        )
+                        TextButton({ panel = "settings" }) { Text("Settings") }
+                    } else {
+                        TextButton({ dismiss() }) { Text("Cancel") }
+                        Text("${selection.size} selected", Modifier.weight(1f))
+                        TextButton({ panel = "move" }) { Text("Move") }
+                        TextButton({
+                            confirm =
+                                "Delete ${selection.size} selected stickers?" to
+                                    {
+                                        change(packs.without(selection))
+                                    }
+                        }) {
+                            Text("Delete")
+                        }
+                    }
+                }
+                if (selection.isEmpty())
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item { FilterChip(current == null, { filter = null }, { Text("All") }) }
+                        items(packs, key = { it.id }) { pack ->
+                            FilterChip(
+                                pack == current,
+                                { filter = pack.id },
+                                { Text(pack.name) },
+                                leadingIcon =
+                                    if (pack.personal.isEmpty()) null
+                                    else {
+                                        {
+                                            Artwork(
+                                                Sticker(pack, pack.cover ?: pack.personal.first()),
+                                                Modifier.size(24.dp),
+                                                "Pack icon",
+                                                false,
+                                            )
+                                        }
+                                    },
+                            )
+                        }
+                        item { AssistChip({ panel = "create" }, { Text("+ New pack") }) }
+                    }
+                if (current != null && selection.isEmpty())
+                    Row(
+                        Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${current.personal.size}/30 · " +
+                                if (current.animated) "Animated" else "Still",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        TextButton({ panel = "manage" }) { Text("Manage") }
+                        TextButton(
+                            {
+                                if (current.published) send(current)
+                                else
+                                    change(packs.updated(current.copy(published = true))) {
+                                        send(current)
+                                    }
+                            },
+                            enabled = current.personal.isNotEmpty(),
+                        ) {
+                            Text("WhatsApp")
+                        }
+                    }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (grid.isEmpty())
+                    Column(
+                        Modifier.fillMaxSize().padding(28.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(painterResource(R.drawable.sticker), null, Modifier.size(108.dp))
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            if (current == null) "Make your first sticker"
+                            else "This pack is empty",
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (current == null)
+                                "Share a photo, GIF or video to Stickler, or choose one here."
+                            else "Move stickers here or choose this pack when you import."
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Button({ choose() }) { Text("Choose photos and videos") }
+                    }
+                else
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(84.dp),
+                        contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, 100.dp),
+                    ) {
+                        items(grid, key = { it.filename }) { sticker ->
+                            val chosen = sticker.filename in selection
+                            Box(
+                                Modifier.aspectRatio(1f)
+                                    .background(
+                                        if (chosen) MaterialTheme.colorScheme.primaryContainer
+                                        else androidx.compose.ui.graphics.Color.Transparent,
+                                        RoundedCornerShape(14.dp),
+                                    )
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (selection.isEmpty()) detail = sticker
+                                            else select(sticker.filename)
+                                        },
+                                        onLongClick = { select(sticker.filename) },
+                                        onLongClickLabel = "Select sticker",
+                                    )
+                            ) {
+                                Artwork(
+                                    sticker,
+                                    Modifier.fillMaxSize().padding(7.dp),
+                                    "Sticker in ${sticker.pack.name}",
+                                )
+                                if (chosen) Text("✓", Modifier.align(Alignment.TopEnd))
+                            }
+                        }
+                    }
+            }
+        }
+        detail?.let { s ->
+            val p = s.pack
+            val index = p.personal.indexOf(s.filename)
+            ModalBottomSheet(onDismissRequest = { detail = null }) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Artwork(s, Modifier.size(200.dp), "Sticker preview")
+                    Text(p.name, style = MaterialTheme.typography.titleLarge)
+                    Row {
+                        TextButton({
+                            selection = setOf(s.filename)
+                            detail = null
+                            panel = "move"
+                        }) {
+                            Text("Move")
+                        }
+                        TextButton({ change(packs.updated(p.copy(cover = s.filename))) }) {
+                            Text("Set pack icon")
+                        }
+                        TextButton({ change(packs.without(setOf(s.filename)), undo = s) }) {
+                            Text("Delete")
+                        }
+                    }
+                    Row {
+                        for (delta in listOf(-1, 1)) TextButton(
+                            {
+                                val names = p.personal.toMutableList()
+                                java.util.Collections.swap(names, index, index + delta)
+                                change(packs.updated(p.copy(personal = names)))
+                            },
+                            enabled = index + delta in p.personal.indices,
+                        ) {
+                            Text(if (delta < 0) "Move earlier" else "Move later")
+                        }
+                    }
+                }
+            }
+        }
+        if (panel == "settings")
             AlertDialog(
-                onDismissRequest = { pending = null },
-                text = { Text(message) },
+                onDismissRequest = { panel = "" },
+                title = { Text("Settings") },
+                text = {
+                    Column {
+                        Text("Appearance")
+                        Theme.entries.forEach { option ->
+                            TextButton({ scope.launch { stickler.settings.setTheme(option) } }) {
+                                Text(
+                                    (if (theme == option) "✓ " else "") +
+                                        option.name.lowercase().replaceFirstChar { it.uppercase() }
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton({ panel = "" }) { Text("Done") } },
+            )
+        if (panel == "manage" && current != null) {
+            var name by remember { mutableStateOf(current.name) }
+            var auto by remember { mutableStateOf(current.automatic) }
+            AlertDialog(
+                onDismissRequest = { panel = "" },
+                title = { Text("Manage pack") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        OutlinedTextField(
+                            name,
+                            { name = it.take(100) },
+                            singleLine = true,
+                            label = { Text("Pack name") },
+                        )
+                        if (automaticNumber(current.id) != null)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Add automatically", Modifier.weight(1f))
+                                Switch(auto, { auto = it })
+                            }
+                        TextButton({ panel = "deletePack" }) { Text("Delete pack") }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        {
+                            change(
+                                packs.updated(current.copy(name = name.trim(), automatic = auto))
+                            )
+                        },
+                        enabled = name.isNotBlank(),
+                    ) {
+                        Text("Save")
+                    }
+                },
+                dismissButton = { TextButton({ panel = "" }) { Text("Cancel") } },
+            )
+        }
+        if (panel == "deletePack" && current != null)
+            AlertDialog(
+                onDismissRequest = { panel = "" },
+                title = { Text("Delete ${current.name}?") },
+                text = {
+                    Column {
+                        Text(
+                            "Local deletion can leave the pack in WhatsApp. Open WhatsApp and remove it there first."
+                        )
+                        if (current.published)
+                            TextButton({ send(current) }) { Text("Open in WhatsApp") }
+                        if (current.personal.isNotEmpty())
+                            TextButton({ change(packs.redistribute(current)) { filter = null } }) {
+                                Text("Move to automatic packs and delete pack")
+                            }
+                        TextButton({ change(packs - current) { filter = null } }) {
+                            Text("Delete pack and stickers")
+                        }
+                    }
+                },
+                confirmButton = { TextButton({ panel = "" }) { Text("Cancel") } },
+            )
+        if (panel == "move" || panel == "create") {
+            val moving = selection.isNotEmpty()
+            val kinds =
+                packs.filter { it.personal.any(selection::contains) }.map { it.animated }.distinct()
+            var motion by remember { mutableStateOf(kinds.firstOrNull() ?: false) }
+            var name by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { panel = "" },
+                title = { Text(if (moving) "Move stickers" else "New pack") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (kinds.size > 1 || selection.size > 30)
+                            Text("Choose up to 30 stickers of the same kind.")
+                        else {
+                            if (moving)
+                                for (p in
+                                    packs.filter {
+                                        it.animated == motion &&
+                                            it.personal.none(selection::contains)
+                                    }) {
+                                    val full = p.personal.size + selection.size > 30
+                                    TextButton({
+                                        if (full) name = (p.name + " 2").take(100)
+                                        else change(packs.move(selection, p)) { filter = p.id }
+                                    }) {
+                                        Text(
+                                            if (full) "${p.name} · start continuation"
+                                            else "${p.name}  ·  ${p.personal.size}/30"
+                                        )
+                                    }
+                                }
+                            OutlinedTextField(
+                                name,
+                                { name = it.take(100) },
+                                singleLine = true,
+                                label = { Text("New pack name") },
+                            )
+                            if (!moving)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Animated", Modifier.weight(1f))
+                                    Switch(motion, { motion = it })
+                                }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        {
+                            val pack = customPack(name, motion)
+                            change(if (moving) packs.move(selection, pack) else packs + pack) {
+                                filter = pack.id
+                            }
+                        },
+                        enabled = name.isNotBlank() && kinds.size <= 1 && selection.size <= 30,
+                    ) {
+                        Text(if (moving) "Create and move" else "Create")
+                    }
+                },
+                dismissButton = { TextButton({ panel = "" }) { Text("Cancel") } },
+            )
+        }
+        confirm?.let { (text, action) ->
+            AlertDialog(
+                onDismissRequest = { confirm = null },
+                text = { Text(text) },
                 confirmButton = {
                     TextButton({
-                        pending = null
+                        confirm = null
                         action()
                     }) {
                         Text("Continue")
                     }
                 },
-                dismissButton = { TextButton({ pending = null }) { Text("Cancel") } },
+                dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } },
             )
-        }
-        LazyColumn(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(
-                        "Stickler Lab",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                    TextButton({
-                        scope.launch {
-                            stickler.settings.setTheme(
-                                Theme.entries[(theme.ordinal + 1) % Theme.entries.size]
-                            )
-                        }
-                    }) {
-                        Text("Theme · " + theme.name.lowercase())
-                    }
-                }
-                Text(if (busy) "Working…" else status)
-                Button(
-                    { pick.launch(arrayOf("image/*", "video/*")) },
-                    Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                ) {
-                    Text("Choose photos and videos")
-                }
-                Row {
-                    for (motion in listOf(false, true)) {
-                        val number =
-                            (packs
-                                .find { it.animated == motion && !it.id.startsWith("test") }
-                                ?.personal
-                                ?.size ?: 0) + 1
-                        TextButton({ add { sample(number, motion) } }, enabled = !busy) {
-                            Text(if (motion) "+ Loop" else "+ Still")
-                        }
-                    }
-                }
-                Text(
-                    if (packs.size == 1) "1 exposed pack" else "${packs.size} exposed packs",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Row {
-                    for (count in 10..11) {
-                        TextButton(
-                            {
-                                confirm("Generate numbered test packs up to $count packs?") {
-                                    runJob {
-                                        store.fillTo(count)
-                                        "Test packs ready"
-                                    }
-                                }
-                            },
-                            enabled =
-                                !busy && (if (count == 10) packs.size < 10 else packs.size == 10),
-                        ) {
-                            Text("Fill to $count")
-                        }
-                    }
-                }
-            }
-            items(packs, key = { it.id }) { pack ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(pack.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "${pack.personal.size} personal • ${pack.missing} temporary • v${pack.version}"
-                        )
-                        LazyRow {
-                            items(pack.assets, key = { it }) { name ->
-                                AndroidView(
-                                    factory = { context ->
-                                        ImageView(context).apply {
-                                            val image =
-                                                runCatching {
-                                                        ImageDecoder.decodeDrawable(
-                                                            ImageDecoder.createSource(
-                                                                store.file(pack.id, name)
-                                                            )
-                                                        )
-                                                    }
-                                                    .getOrNull()
-                                            setImageDrawable(image)
-                                            (image as? AnimatedImageDrawable)?.start()
-                                        }
-                                    },
-                                    modifier = Modifier.size(92.dp),
-                                )
-                            }
-                        }
-                        Button(
-                            {
-                                val intent = installIntent(store.authority, pack)
-                                if (intent.resolveActivity(packageManager) != null)
-                                    install.launch(intent)
-                                else status = "WhatsApp unavailable"
-                            },
-                            enabled = !busy,
-                        ) {
-                            Text("Add to WhatsApp")
-                        }
-                        Row {
-                            TextButton(
-                                {
-                                    val remove = {
-                                        runJob {
-                                            store.edit(pack.id, consent = true)
-                                            "Removed last sticker"
-                                        }
-                                    }
-                                    if (pack.personal.size <= 3)
-                                        confirm(
-                                            "WhatsApp needs 3 stickers. Replace this one with a temporary sticker?",
-                                            remove,
-                                        )
-                                    else remove()
-                                },
-                                enabled = !busy && pack.personal.size > 1,
-                            ) {
-                                Text("Remove last")
-                            }
-                            TextButton(
-                                {
-                                    confirm(
-                                        "Delete ${pack.name} locally? Remove it in WhatsApp first if you also want it gone there."
-                                    ) {
-                                        runJob {
-                                            store.edit(pack.id, removeAll = true)
-                                            "Deleted locally"
-                                        }
-                                    }
-                                },
-                                enabled = !busy,
-                            ) {
-                                Text("Delete pack")
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

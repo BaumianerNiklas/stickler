@@ -14,6 +14,9 @@ data class Pack(
     val personal: List<String>,
     val animated: Boolean = id.startsWith("motion"),
     val name: String = packName(id),
+    val automatic: Boolean = automaticNumber(id) != null,
+    val published: Boolean = personal.isNotEmpty(),
+    val cover: String? = null,
 ) {
     val missing
         get() = (3 - personal.size).coerceAtLeast(0)
@@ -22,7 +25,8 @@ data class Pack(
         get() = personal + List(missing) { "temporary$it.webp" }
 
     val icon
-        get() = personal.first().removeSuffix(".webp") + ".png"
+        get() =
+            (cover?.takeIf { it in personal } ?: personal.first()).removeSuffix(".webp") + ".png"
 }
 
 fun sample(number: Int, animated: Boolean): Output {
@@ -43,7 +47,7 @@ fun sample(number: Int, animated: Boolean): Output {
 }
 
 internal fun validLabId(id: String) =
-    automaticNumber(id) != null || id.matches(Regex("test([1-9]|10|11)"))
+    automaticNumber(id) != null || id.matches(Regex("test([1-9]|10|11)|custom[a-f0-9]{32}"))
 
 class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
     private val db by database
@@ -74,11 +78,16 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
     }
 
     @Synchronized
-    fun append(destination: Pack, outputs: List<Output>, consent: Boolean): Pack {
-        require(outputs.isNotEmpty() && automaticNumber(destination.id) != null)
+    fun append(
+        destination: Pack,
+        outputs: List<Output>,
+        consent: Boolean,
+        localOnly: Boolean = false,
+    ): Pack {
+        require(outputs.isNotEmpty() && validLabId(destination.id))
         val current = get(destination.id) ?: Pack(destination.id, 0, emptyList())
         check(current == destination) { "Pack changed. Reopen the preview to try again." }
-        return change(current, outputs, false, consent)
+        return change(current, outputs, false, consent, localOnly)
     }
 
     private fun change(
@@ -86,23 +95,71 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         additions: List<Output>,
         removeAll: Boolean,
         consent: Boolean,
+        localOnly: Boolean = false,
     ): Pack {
-        val id = old.id
-        val keys = additions.map { UUID.randomUUID().toString() }
+        val before = all()
+        val inputs =
+            additions.associate { output ->
+                require((output.frames > 1) == old.animated)
+                output.validate()
+                "${UUID.randomUUID()}.webp" to output.bytes
+            }
         val names =
             when {
                 removeAll -> emptyList()
-                keys.isNotEmpty() -> old.personal + keys.map { "$it.webp" }
+                inputs.isNotEmpty() -> old.personal + inputs.keys
                 else -> old.personal.dropLast(1)
             }
-        val next =
-            old.copy(version = maxOf(System.currentTimeMillis(), old.version + 1), personal = names)
-        require(names.size <= 30)
-        val previousFillers = if (old.personal.isEmpty()) 0 else old.missing
-        require(names.isEmpty() || next.missing <= previousFillers || consent)
+        val next = old.copy(personal = names, published = old.published || !localOnly)
+        val after =
+            before.filterNot { it.id == old.id } + listOfNotNull(next.takeIf { names.isNotEmpty() })
+        reconcile(before, after, consent, inputs)
+        return get(old.id) ?: next
+    }
+
+    // Stage new immutable assets before committing the new memberships together. Old
+    // files stay readable until the transaction has committed.
+    @Synchronized
+    fun reconcile(
+        before: List<Pack>,
+        after: List<Pack>,
+        consent: Boolean = false,
+        supplied: Map<String, ByteArray> = emptyMap(),
+    ) {
+        val existing = all()
+        check(existing.toSet() == before.toSet()) { "Library changed. Please try again." }
+        val original = existing.associateBy { it.id }
+        val locations = existing.flatMap { p -> p.personal.map { it to p.id } }.toMap()
+        require(after.distinctBy { it.id }.size == after.size)
+        val members = after.flatMap { it.personal }
+        require(members.distinct().size == members.size)
         val created = mutableListOf<File>()
-        fun publish(name: String, bytes: ByteArray) {
-            val target = file(id, name)
+        val next =
+            after.map { p ->
+                val old = original[p.id]
+                if (p == old) return@map p
+                require(validLabId(p.id) && p.name.isNotBlank() && p.name.length <= 100)
+                require(p.personal.size <= 30) { "A pack can hold at most 30 stickers." }
+                require(p.personal.all { name -> name.matches(Regex("[a-f0-9-]{36}\\.webp")) })
+                if (
+                    p.published &&
+                        p.personal.isNotEmpty() &&
+                        p.missing > (old?.takeIf { it.published }?.missing ?: 0) &&
+                        !consent
+                )
+                    throw TemporaryNeeded()
+                p.copy(
+                    version = maxOf(System.currentTimeMillis(), (old?.version ?: 0) + 1),
+                    published = p.published && p.personal.isNotEmpty(),
+                    cover = p.cover?.takeIf { it in p.personal },
+                )
+            }
+        val changed = next.filter { it != original[it.id] }
+        val ids = next.map { it.id }.toSet()
+        val removed = existing.filter { it.id !in ids }
+        fun stage(p: Pack, name: String, bytes: ByteArray) {
+            val target = file(p.id, name)
+            target.parentFile!!.mkdirs()
             val temp = File.createTempFile("pending", ".tmp", target.parentFile)
             try {
                 temp.outputStream().use {
@@ -116,41 +173,61 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
             }
         }
         try {
-            if (names.isNotEmpty()) {
-                file(id, "").mkdirs()
-                additions.forEachIndexed { index, add ->
-                    val key = keys[index]
-                    require((add.frames > 1) == next.animated)
-                    add.validate()
-                    publish("$key.webp", add.bytes)
-                    val icon = java.io.ByteArrayOutputStream()
+            for (p in changed) {
+                for (name in p.personal) {
+                    val source = locations[name]
+                    if (source != null) require(original.getValue(source).animated == p.animated)
+                    if (source == p.id) continue
+                    val bytes =
+                        if (source == null) supplied.getValue(name)
+                        else file(source, name).readBytes()
+                    val (frames, _) = inspect(bytes)
+                    require((frames > 1) == p.animated)
+                    val icon =
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?: error("Unreadable sticker")
+                    val png = java.io.ByteArrayOutputStream()
                     check(
-                        Bitmap.createScaledBitmap(add.preview, 96, 96, true)
-                            .compress(Bitmap.CompressFormat.PNG, 100, icon)
+                        Bitmap.createScaledBitmap(icon, 96, 96, true)
+                            .compress(Bitmap.CompressFormat.PNG, 100, png)
                     )
-                    publish("$key.png", icon.toByteArray())
+                    stage(p, name, bytes)
+                    stage(p, name.removeSuffix(".webp") + ".png", png.toByteArray())
+                    if (source != null)
+                        file(p.id, name).setLastModified(file(source, name).lastModified())
                 }
-                repeat(next.missing) {
-                    val name = "temporary$it.webp"
-                    if (!file(id, name).exists())
-                        publish(name, sample(-1 - it, next.animated).bytes)
-                }
+                if (p.published)
+                    repeat(p.missing) {
+                        val name = "temporary$it.webp"
+                        if (!file(p.id, name).exists())
+                            stage(p, name, sample(-1 - it, p.animated).bytes)
+                    }
             }
-            db.library().replace(next)
-        } catch (failure: Exception) {
+            db.runInTransaction {
+                removed.forEach { db.library().delete(it.id) }
+                changed.forEach { db.library().clearMembers(it.id) }
+                changed.forEach { db.library().replace(it) }
+            }
+        } catch (e: Exception) {
             created.forEach { it.delete() }
-            throw failure
+            throw e
         }
-        for (i in 0..1) if (names.isEmpty() || i >= next.missing)
-            file(id, "temporary$i.webp").delete()
-        (old.personal - names.toSet()).forEach {
-            file(id, it).delete()
-            file(id, it.removeSuffix(".webp") + ".png").delete()
+        val updated = next.associateBy { it.id }
+        for (old in existing) {
+            val p = updated[old.id]
+            if (p == old) continue
+            for (name in old.personal - p?.personal.orEmpty().toSet()) {
+                file(old.id, name).delete()
+                file(old.id, name.removeSuffix(".webp") + ".png").delete()
+            }
+            for (i in 0..1) if (p == null || !p.published || i >= p.missing)
+                file(old.id, "temporary$i.webp").delete()
         }
-        for (route in listOf("metadata", "metadata/$id", "stickers/$id")) {
-            app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
+        for (pack in changed + removed) {
+            for (route in listOf("metadata", "metadata/${pack.id}", "stickers/${pack.id}")) {
+                app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
+            }
         }
-        return next
     }
 
     fun fillTo(count: Int) {

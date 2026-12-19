@@ -45,3 +45,7 @@ Signal, iOS, sound, scheduled backups, URL downloads, animated background remova
 The Samsung Android 17 share sheet listed the isolated build under More. Cancelling the temporary sticker prompt wrote no sticker. The mixed image/video batch showed separate destinations. After trimming a three-second video to about 1.5 seconds and confirming its two placeholders, WhatsApp accepted the pack and returned to the fixture sender. The phone disconnected before cleanup. The disposable package IDs are `dev.stickler.prototype.checks` and `dev.stickler.prototype.checks.test`.
 
 For manual reproduction, build with `./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest` and install both debug APKs on a clean target. Run `adb shell am start -S -n dev.stickler.prototype.checks.test/dev.stickler.fixtures.SenderActivity --es mode mixed --ez chooser true`. Other modes are `still`, `gif` and `video`. The sender only shares bundled fixtures and is excluded from normal builds.
+
+## Milestone 3 verification
+
+Room version 2 records the automatic placement flag, whether the pack is exposed to WhatsApp, and the optional cover. Draft packs stay local. The Android 15 emulator passed 15 tests and both restart phases. Coverage includes rejecting an unconfirmed move, maintaining asset membership after a confirmed move, publishing a draft, changing the cover and order, excluding a pack from automatic placement, and redistribution. WhatsApp installation remains a separate user action.

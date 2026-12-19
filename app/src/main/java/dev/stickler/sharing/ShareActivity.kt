@@ -79,7 +79,7 @@ class ShareActivity : ComponentActivity() {
             }
         }
         warning?.let { group ->
-            val n = group.fillers
+            val n = if (state.existing(group)) group.pack.missing else group.fillers
             AlertDialog(
                 onDismissRequest = { warning = null },
                 title = { Text("WhatsApp needs 3 stickers") },
@@ -161,20 +161,65 @@ class ShareActivity : ComponentActivity() {
                             val done = id in state.completed
                             val count = group.items.size
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(group.pack.name, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        group.pack.name,
+                                        Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    if (editable && !exists) {
+                                        var menu by remember { mutableStateOf(false) }
+                                        val options = state.options(group)
+                                        if (options.isNotEmpty() || !group.pack.automatic)
+                                            Box {
+                                                TextButton({ menu = true }) { Text("Change pack") }
+                                                DropdownMenu(menu, { menu = false }) {
+                                                    DropdownMenuItem(
+                                                        { Text("Automatic") },
+                                                        {
+                                                            menu = false
+                                                            state.choose(group, null)
+                                                        },
+                                                    )
+                                                    options.forEach { pack ->
+                                                        DropdownMenuItem(
+                                                            { Text(pack.name) },
+                                                            {
+                                                                menu = false
+                                                                state.choose(group, pack)
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                    }
+                                }
                                 Text(
                                     when {
-                                        done -> "Confirmed by WhatsApp"
+                                        done -> "Done"
                                         exists -> "Already saved in this pack"
                                         saved -> "Saved locally"
                                         else ->
                                             "$count new ${if(count==1) "sticker" else "stickers"}"
                                     }
                                 )
+                                if (!done && !saved && !exists && !group.pack.published)
+                                    TextButton(
+                                        { state.submit(group, false, true) },
+                                        enabled = ready,
+                                    ) {
+                                        Text("Save in Stickler only")
+                                    }
                                 if (!done)
                                     Button(
                                         {
-                                            if (group.fillers > 0 && !saved) warning = group
+                                            if (
+                                                !saved &&
+                                                    (if (exists && !group.pack.published)
+                                                        group.pack.missing
+                                                    else group.fillers) > 0
+                                            )
+                                                warning = group
                                             else state.submit(group, false)
                                         },
                                         Modifier.fillMaxWidth().heightIn(min = 52.dp),

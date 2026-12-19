@@ -192,6 +192,18 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                     .map { (pack, duplicates) -> Destination(pack, duplicates.map { it.index }) }
     }
 
+    fun options(group: Destination) =
+        library.filter { option ->
+            option.animated == group.pack.animated &&
+                option.personal.size + group.items.size <= 30 &&
+                groups.none { it.pack.id == option.id }
+        }
+
+    fun choose(group: Destination, pack: Pack?) {
+        if (pack == null) plan()
+        else groups = groups.map { if (it == group) group.copy(pack = pack) else it }
+    }
+
     fun duplicate(item: Item) =
         item.fingerprint != null &&
             (item.fingerprint in known ||
@@ -222,7 +234,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun submit(group: Destination, consent: Boolean) {
+    fun submit(group: Destination, consent: Boolean, localOnly: Boolean = false) {
         if (working || sending != null) return
         working = true
         message = null
@@ -232,19 +244,31 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                 val result =
                     saved[id]
                         ?: when {
-                            existing(group) -> group.pack
+                            existing(group) ->
+                                withContext(Dispatchers.IO) {
+                                    if (!group.pack.published && !localOnly)
+                                        store.reconcile(
+                                            library,
+                                            library.updated(group.pack.copy(published = true)),
+                                            consent,
+                                        )
+                                    store.get(id) ?: error("Pack no longer available")
+                                }
                             else -> {
                                 val outputs =
                                     group.items.map { index ->
                                         items.first { it.index == index }.result!!
                                     }
                                 withContext(Dispatchers.IO) {
-                                    store.append(group.pack, outputs, consent)
+                                    store.append(group.pack, outputs, consent, localOnly)
                                 }
                             }
                         }
                 saved[id] = result
-                sending = id
+                if (localOnly) {
+                    completed.add(id)
+                    message = "Saved to ${result.name}"
+                } else sending = id
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
