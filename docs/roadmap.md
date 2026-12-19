@@ -61,3 +61,19 @@ The bundled [MagicTouch v1 model](https://storage.googleapis.com/mediapipe-model
 ## Milestone 6 verification
 
 The Android 15 emulator passed 21 tests and both restart phases. Backup tests exercised a round trip, merging, duplicate handling, replacement and rejection of truncated, damaged and future-version archives. Version 1 is the first backup format. There is no older released format to migrate yet.
+
+## Milestone 7 verification
+
+On 2026-12-19, the Android 15 (API 35) arm64 emulator ran the debug build in airplane mode, with 2 GB RAM and a 1080 × 1920 display. The opt-in suite passed 27 tests plus two restart checks. It exercised the Room 1 → 2 upgrade, a sender with temporary URI permission, cancellation at the three-sticker prompt, saving a draft, both mascot expressions, custom pack continuations, APNG playback data and malformed input. A simulated I/O failure during staging left the original library intact and removed staged files. Video cancellation was tested between decoded frames.
+
+Manual checks covered light and dark themes, 160% and 200% font sizes, duplicate import and the move dialog. Android's accessibility tree exposed sticker positions and pack names. The UI test used accessibility actions. A GIF preview stayed still with animation scale zero, while the saved WebP remained animated. The system file picker saved a ZIP with three personal WebPs and a manifest. An independent ZIP integrity check passed. Merging it back added zero copies.
+
+### Limits of these checks
+
+- The [phone findings](prototype-results.md) and milestone 2 share test predate the final build. WhatsApp was absent on the emulator. Repeat adding, updating and removing a pack on the phone. Inspect chat playback and automatic refresh separately.
+- Screen reader speech and gesture navigation still need a TalkBack session. Low storage was simulated by injecting an I/O failure. No device was filled to capacity.
+- A universal debug APK includes four native architectures. Its size does not measure a per-device download. Check the 40 MB target, frame pacing on a populated grid and conversion speed on representative hardware before distribution.
+- Animated still-image formats longer than ten seconds need external trimming. Re-encoding can reduce frame rate or smooth variable delays. Long videos support an explicit trim selection. Platform codec support varies.
+- A validated restore commits library changes in Room and then writes preferences to DataStore separately. A device failure between the two can leave restored stickers with the previous preferences.
+
+Three cold starts of the final debug APK with three stickers in two packs took 722, 597 and 657 ms according to Android's activity manager. These measure first display on the emulator. The signed universal APK was 56,027,802 bytes. Both the merged manifest and the packaged APK omitted INTERNET. Lint reported zero errors and 24 warnings.

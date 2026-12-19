@@ -29,3 +29,9 @@ A **sticker pack** the user has added to WhatsApp.
 
 **Pack icon**:
 The still image that identifies a **sticker pack** in the sticker tray.
+
+**Draft pack**:
+A local **sticker pack** that Stickler does not expose to WhatsApp. It can contain fewer than three personal stickers without any temporary stickers.
+
+**Temporary sticker**:
+The name shown in Stickler for a **dummy sticker**. These mascots stay out of the personal grid and backups.

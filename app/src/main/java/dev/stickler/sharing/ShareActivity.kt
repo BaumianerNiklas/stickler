@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.stickler.editor.Editor
@@ -65,6 +66,9 @@ class ShareActivity : ComponentActivity() {
                 state.sending = null
                 launched = false
                 if (result.resultCode == RESULT_OK && id != null) {
+                    window.decorView.performHapticFeedback(
+                        android.view.HapticFeedbackConstants.VIRTUAL_KEY
+                    )
                     state.completed.add(id)
                     if (
                         state.groups.all { it.pack.id in state.completed } &&
@@ -110,6 +114,7 @@ class ShareActivity : ComponentActivity() {
                 dismissButton = { TextButton({ warning = null }) { Text("Cancel") } },
             )
         }
+        val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.6f
         val ready = !state.working && state.sending == null
         val editable = ready && state.saved.isEmpty()
         Box(
@@ -125,12 +130,18 @@ class ShareActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Stickler",
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
+                        if (largeText) Text("Stickler", style = MaterialTheme.typography.titleLarge)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (!largeText)
+                                Text(
+                                    "Stickler",
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                )
                             TextButton({ previewDark = !previewDark }) {
                                 Text(if (previewDark) "Light preview" else "Dark preview")
                             }
@@ -153,6 +164,22 @@ class ShareActivity : ComponentActivity() {
                         Column {
                             Preview(item, previewDark, state.items.size == 1)
                             if (state.duplicate(item)) Text("Already included • no extra copy")
+                            if (editable && state.items.size == 1)
+                                state.original(item)?.let { original ->
+                                    TextButton({
+                                        startActivity(
+                                            android.content
+                                                .Intent(
+                                                    this@ShareActivity,
+                                                    dev.stickler.LabActivity::class.java,
+                                                )
+                                                .putExtra("moveSticker", original.filename)
+                                        )
+                                        finish()
+                                    }) {
+                                        Text("Move existing sticker")
+                                    }
+                                }
                             if (editable && item.result != null)
                                 TextButton({ editing = item }) { Text("Edit") }
                             if (item.selection != null && editable)
@@ -166,7 +193,13 @@ class ShareActivity : ComponentActivity() {
                         }
                     }
                     state.message?.let { item { Text(it) } }
-                    if (!state.working)
+                    if (
+                        !state.working &&
+                            state.items.any { it.problem != null } &&
+                            state.items.size > 1
+                    )
+                        item { Text("Retry or remove failed items before saving.") }
+                    else if (!state.working)
                         items(state.groups) { group ->
                             val id = group.pack.id
                             val saved = id in state.saved
@@ -196,7 +229,16 @@ class ShareActivity : ComponentActivity() {
                                                     )
                                                     options.forEach { pack ->
                                                         DropdownMenuItem(
-                                                            { Text(pack.name) },
+                                                            {
+                                                                Text(
+                                                                    if (
+                                                                        pack.personal.size + count >
+                                                                            30
+                                                                    )
+                                                                        "Start another pack for ${pack.name}"
+                                                                    else pack.name
+                                                                )
+                                                            },
                                                             {
                                                                 menu = false
                                                                 state.choose(group, pack)
@@ -274,10 +316,18 @@ private fun Preview(item: Item, dark: Boolean, single: Boolean) {
                                         ImageDecoder.createSource(ByteBuffer.wrap(result.bytes))
                                     )
                                 setImageDrawable(drawable)
-                                (drawable as? AnimatedImageDrawable)?.start()
+                                if (
+                                    android.provider.Settings.Global.getFloat(
+                                        context.contentResolver,
+                                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                                        1f,
+                                    ) > 0f
+                                )
+                                    (drawable as? AnimatedImageDrawable)?.start()
                                 contentDescription = "Sticker preview"
                             }
                         },
+                        onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() },
                         modifier = Modifier.fillMaxSize().padding(10.dp),
                     )
                 }
@@ -308,6 +358,7 @@ private fun Trim(item: Item, apply: (Selection) -> Unit) {
             .format(start / 1000f, range.endInclusive / 1000f, total / 1000f)
     )
     RangeSlider(
+        modifier = Modifier.semantics { contentDescription = "Trim video" },
         value = range,
         onValueChange = { next ->
             range =

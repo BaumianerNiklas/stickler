@@ -89,9 +89,9 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
 
     companion object {
-        fun open(context: Context): LibraryDatabase {
+        fun open(context: Context, name: String = "library.db"): LibraryDatabase {
             val db =
-                Room.databaseBuilder(context, LibraryDatabase::class.java, "library.db")
+                Room.databaseBuilder(context, LibraryDatabase::class.java, name)
                     .addMigrations(
                         object : Migration(1, 2) {
                             override fun migrate(db: SupportSQLiteDatabase) {

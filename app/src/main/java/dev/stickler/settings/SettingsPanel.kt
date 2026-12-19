@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -39,7 +40,8 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                         app,
                         dir.walkTopDown().filter { it.isFile }.sumOf { it.length() },
                     )
-                "${packs.sumOf { it.personal.size }} stickers in ${packs.size} packs\n${size(app.filesDir)} in files · ${size(app.cacheDir)} in cache"
+                val count = packs.sumOf { it.personal.size }
+                "$count ${if(count==1) "sticker" else "stickers"} in ${packs.size} ${if(packs.size==1) "pack" else "packs"}\n${size(app.filesDir)} in files · ${size(app.cacheDir)} in cache"
             }
     }
     fun run(job: suspend () -> String) {
@@ -59,7 +61,13 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
         }
     }
     fun save(next: PreferencesSnapshot) {
-        scope.launch { app.settings.save(next) }
+        scope.launch {
+            try {
+                app.settings.save(next)
+            } catch (e: java.io.IOException) {
+                message = "Could not save settings. Check free space."
+            }
+        }
     }
     val backup =
         rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
@@ -81,7 +89,8 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                 requireNotNull(app.contentResolver.openInputStream(uri)).use {
                     Backup(app).restore(it, mode)
                 }
-            "Restored $count stickers"
+            if (count == 0 && mode == RestoreMode.MERGE) "Merge complete. No new stickers."
+            else "Restored $count ${if(count==1) "sticker" else "stickers"}"
         }
     }
     Dialog(
@@ -106,7 +115,7 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Theme.entries.forEach { option ->
                             FilterChip(
                                 values.theme == option,
@@ -122,13 +131,21 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     if (android.os.Build.VERSION.SDK_INT >= 31)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Use system colors", Modifier.weight(1f))
-                            Switch(values.dynamic, { save(values.copy(dynamic = it)) })
+                            Switch(
+                                values.dynamic,
+                                { save(values.copy(dynamic = it)) },
+                                Modifier.semantics { contentDescription = "Use system colors" },
+                            )
                         }
                     HorizontalDivider()
                     Text("New stickers", style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Remove photo backgrounds", Modifier.weight(1f))
-                        Switch(values.autoCutout, { save(values.copy(autoCutout = it)) })
+                        Switch(
+                            values.autoCutout,
+                            { save(values.copy(autoCutout = it)) },
+                            Modifier.semantics { contentDescription = "Remove photo backgrounds" },
+                        )
                     }
                     var width by
                         remember(values.outline) { mutableFloatStateOf(values.outline.toFloat()) }
@@ -136,6 +153,8 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     Slider(
                         width,
                         { width = it },
+                        modifier =
+                            Modifier.semantics { contentDescription = "White outline width" },
                         valueRange = 0f..24f,
                         onValueChangeFinished = { save(values.copy(outline = width.toInt())) },
                     )

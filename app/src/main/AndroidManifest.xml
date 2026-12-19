@@ -2,7 +2,7 @@
     <queries>
         <package android:name="com.whatsapp"/>
     </queries>
-    <application android:name=".Stickler" android:allowBackup="false" android:icon="@drawable/sticker" android:label="Stickler" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <application android:name=".Stickler" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules" android:icon="@drawable/sticker" android:label="Stickler" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".LabActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -10,7 +10,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".sharing.ShareActivity" android:exported="true"
-            android:label="Stickler" android:theme="@style/ShareOverlay"
+            android:theme="@style/ShareOverlay"
             android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

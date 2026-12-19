@@ -38,3 +38,16 @@ fun List<Pack>.redistribute(pack: Pack): List<Pack> {
     }
     return result
 }
+
+fun List<Pack>.continuation(pack: Pack): Pack {
+    val base = pack.name.replace(Regex(" [0-9]+$"), "")
+    val names = map { it.name }.toSet()
+    val next =
+        generateSequence(2) { it + 1 }
+            .map { n ->
+                val suffix = " $n"
+                base.take(100 - suffix.length) + suffix
+            }
+            .first { it !in names }
+    return customPack(next, pack.animated)
+}

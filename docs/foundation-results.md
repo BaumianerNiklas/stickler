@@ -28,6 +28,10 @@ The two MP4 debug runs took 2.84–2.93 seconds for landscape and 2.33–2.38 se
 
 The tests exercise the local provider. They do not prove any new WhatsApp behavior. See the [milestone 0 findings](prototype-results.md) for the actual messaging app tests.
 
+## Later changes
+
+Milestones 4 and 7 added frame compositing for animated WebP and PNG respectively. See [current checks](roadmap.md).
+
 ## Reproduction
 
 Run [the isolated device checks](../scripts/check-device.sh) with one authorized device and adb on PATH. The script installs a separate application ID, runs the test suite, seeds data and verifies it in a second process after clearing only the test cache. It uninstalls the isolated APKs on exit. Run the normal Gradle build afterward for the Lab APK.

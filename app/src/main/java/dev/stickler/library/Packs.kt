@@ -29,23 +29,6 @@ data class Pack(
             (cover?.takeIf { it in personal } ?: personal.first()).removeSuffix(".webp") + ".png"
 }
 
-fun sample(number: Int, animated: Boolean): Output {
-    fun badge(offset: Float): Bitmap {
-        val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val canvas = Canvas(bitmap)
-        paint.color =
-            Color.HSVToColor(floatArrayOf(((number * 83 % 360 + 360) % 360).toFloat(), .72f, .72f))
-        canvas.drawCircle(256f, 256f + offset, 190f, paint)
-        paint.color = Color.WHITE
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 120f
-        canvas.drawText(if (number < 0) "T${-number}" else "$number", 256f, 295f + offset, paint)
-        return bitmap
-    }
-    return if (animated) loop(listOf(badge(-32f), badge(32f)), 800) else still(badge(0f))
-}
-
 internal fun validLabId(id: String) =
     automaticNumber(id) != null || id.matches(Regex("test([1-9]|10|11)|custom[a-f0-9]{32}"))
 
@@ -85,7 +68,17 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         localOnly: Boolean = false,
     ): Pack {
         require(outputs.isNotEmpty() && validLabId(destination.id))
-        val current = get(destination.id) ?: Pack(destination.id, 0, emptyList())
+        val current =
+            get(destination.id)
+                ?: if (
+                    destination.id.startsWith("custom") &&
+                        destination.version == 0L &&
+                        destination.personal.isEmpty() &&
+                        !destination.automatic &&
+                        !destination.published
+                )
+                    destination
+                else Pack(destination.id, 0, emptyList())
         check(current == destination) { "Pack changed. Reopen the preview to try again." }
         return change(current, outputs, false, consent, localOnly)
     }
@@ -218,7 +211,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
                     repeat(p.missing) {
                         val name = "temporary$it.webp"
                         if (!file(p.id, name).exists())
-                            stage(p, name, sample(-1 - it, p.animated).bytes)
+                            stage(p, name, mascot(it == 1, p.animated).bytes)
                     }
             }
             db.runInTransaction {
@@ -245,16 +238,6 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
             for (route in listOf("metadata", "metadata/${pack.id}", "stickers/${pack.id}")) {
                 app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
             }
-        }
-    }
-
-    fun fillTo(count: Int) {
-        require(count in 10..11)
-        val existing = all().map { it.id }
-        for (i in 1..11) {
-            if (all().size >= count) break
-            if ("test$i" !in existing)
-                repeat(3) { edit("test$i", sample(i * 3 + it, false), consent = true) }
         }
     }
 }

@@ -7,7 +7,11 @@ if adb shell pm list packages "$package" | grep -q "^package:$package"; then
     echo "The isolated test package is already installed. Use a clean test target." >&2
     exit 1
 fi
-./gradlew -PisolatedChecks assembleDebug assembleDebugAndroidTest
+if [[ "${1:-}" == "--ui" ]]; then
+    ./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest
+else
+    ./gradlew -PisolatedChecks assembleDebug assembleDebugAndroidTest
+fi
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 trap 'adb uninstall "$package.test" >/dev/null || true; adb uninstall "$package" >/dev/null || true' EXIT
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

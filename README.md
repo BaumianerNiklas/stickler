@@ -1,22 +1,40 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# stickler
+# Stickler
 
-Created in [T3 Code](https://t3.codes).
+Turn a photo, GIF or video into a WhatsApp sticker on Android 10 or later. Conversion, editing and background removal run offline. No ads, accounts, catalog, tracking or pack sharing.
 
-## Milestone 1 · Stickler Lab
+## Make a sticker
 
-A local Android test app for creating WhatsApp stickers. It keeps the original Lab application ID `dev.stickler.prototype` so prototype packs migrate in place. See the [foundation results](docs/foundation-results.md) and [WhatsApp checks](docs/prototype-results.md).
+1. Share media to **Stickler** from another app, or open Stickler and choose files. Look under **More** if your phone shows only a few share targets.
+2. Check the compressed preview. Editing and changing the destination are optional. Videos over ten seconds start with a visible three-second selection.
+3. Tap **Add to WhatsApp** for each destination. If you have fewer than three stickers, you can approve temporary mascots or cancel. Personal stickers replace mascots automatically. Use **Save in Stickler only** to start a local draft.
 
-Use JDK 21, the Android SDK with platform 37 and build tools 36.0.0, and Android 10 or later. Set ANDROID_HOME or configure sdk.dir in local.properties.
+Stickler separates still and animated packs, filling each to 30. Tap a sticker to edit, move, export or delete it. Long-press for bulk actions. Tap a pack to manage it or request a WhatsApp update. WhatsApp can retain a pack after local deletion. Remove it there first.
+
+**Settings** includes appearance, import defaults, storage and ZIP backups. A backup contains finished WebP files, pack information and preferences. Anyone with the ZIP can view the stickers. Merge skips exact duplicates. Replacement requires confirmation. Keep original media if you may want to undo a crop or restore erased areas later.
+
+## Build and test
+
+Use JDK 21, Android SDK platform 37 and build tools 36.0.0. Set ANDROID_HOME or configure sdk.dir in local.properties. The debug application ID remains dev.stickler.prototype so existing Stickler Lab data migrates in place.
 
 ```sh
 ./gradlew assembleDebug lintDebug
 ./gradlew installDebug
 ```
 
-Open **Stickler Lab**. Use **+ Still** and **+ Loop** for numbered test artwork, or **Image** and **Video** to select media. Set the start and length in milliseconds before choosing a video. A successful conversion writes a local sticker. Scroll the row horizontally to see later additions.
+With adb on PATH, select one test target with ANDROID_SERIAL. Use a disposable unlocked emulator for UI checks. The test script uses a separate application ID, refuses an existing test install, runs restart and cache-clear checks and removes its test packages on exit. The optional sender shares only bundled fixtures. The UI test cancels before WhatsApp opens.
 
-Use **Add to WhatsApp** for each new pack. Check the tray after each subsequent change before trying the button again. Use **Remove last** to cross the three-sticker boundary. **Delete pack** removes the local pack. Use **Fill to 10**, then **Fill to 11** to test the pack limit. Use a disposable test environment for these experiments.
+```sh
+scripts/check-device.sh --ui
+# Omit --ui for checks without a foreground sender.
+./gradlew assembleDebug
+```
 
-Run `scripts/check-device.sh` with adb on PATH to test against a separate app ID without touching the Lab library. The script exercises persistence, codecs and provider access without WhatsApp. See [the roadmap](docs/roadmap.md) for later work.
+Rebuild after testing because the isolated build uses the same APK output directory.
+
+## Status
+
+See [verification by milestone](docs/roadmap.md), [physical WhatsApp observations](docs/prototype-results.md) and [the product brief](docs/product.md). Codec support depends on the device. Long animated images may need shortening before import. Signal and publishing are deferred.
+
+Stickler is licensed under [GPL-3.0-or-later](LICENSE). The bundled MagicTouch model has its own [notice](app/src/main/assets/NOTICE.txt) and [Apache 2.0 license](app/src/main/assets/Apache-2.0.txt).

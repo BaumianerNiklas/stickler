@@ -58,7 +58,13 @@ fun loop(images: List<Bitmap>, ms: Int): Output {
 fun video(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Output =
     videoFrames(context, uri, startMs, lengthMs).encode()
 
-fun videoFrames(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Frames {
+fun videoFrames(
+    context: Context,
+    uri: Uri,
+    startMs: Long,
+    lengthMs: Int,
+    checkActive: () -> Unit = {},
+): Frames {
     require(startMs >= 0 && lengthMs in 100..10000)
     val reader = MediaMetadataRetriever()
     try {
@@ -69,6 +75,7 @@ fun videoFrames(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Frame
         val count = (ms * 10 / 1000).coerceIn(2, 48)
         val images =
             List(count) { i ->
+                checkActive()
                 val timeUs = startMs * 1000 + i * ms * 1000L / count
                 val frame =
                     reader.getScaledFrameAtTime(

@@ -16,7 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import dev.stickler.editor.Editor
 import dev.stickler.library.*
@@ -50,6 +53,14 @@ class LabActivity : ComponentActivity() {
         var selection by remember { mutableStateOf(setOf<String>()) }
         var detail by remember { mutableStateOf<Sticker?>(null) }
         var panel by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) {
+            val existing = intent.getStringExtra("moveSticker")
+            if (existing != null && packs.any { existing in it.personal }) {
+                intent.removeExtra("moveSticker")
+                selection = setOf(existing)
+                panel = "move"
+            }
+        }
         var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
         var busy by remember { mutableStateOf(false) }
         val pick =
@@ -91,6 +102,21 @@ class LabActivity : ComponentActivity() {
             then: () -> Unit = {},
         ) {
             if (busy) return
+            if (
+                !consent &&
+                    packs.any { old ->
+                        old.published &&
+                            old.personal.isNotEmpty() &&
+                            after.any { it.id == old.id && it.personal.isEmpty() }
+                    }
+            ) {
+                confirm =
+                    "This will empty a WhatsApp pack. It will become a local draft and may still appear in WhatsApp. Other affected WhatsApp packs will receive temporary stickers if needed." to
+                        {
+                            change(after, true, undo, then)
+                        }
+                return
+            }
             busy = true
             scope.launch {
                 try {
@@ -130,7 +156,9 @@ class LabActivity : ComponentActivity() {
                 }
             }
         }
+        val feedback = LocalHapticFeedback.current
         fun select(name: String) {
+            feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             selection = if (name in selection) selection - name else selection + name
         }
         BackHandler(selection.isNotEmpty() || filter != null) {
@@ -172,7 +200,14 @@ class LabActivity : ComponentActivity() {
                         TextButton({ panel = "settings" }) { Text("Settings") }
                     } else {
                         TextButton({ dismiss() }) { Text("Cancel") }
-                        Text("${selection.size} selected", Modifier.weight(1f))
+                        Text(
+                            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f)
+                                selection.size.toString()
+                            else "${selection.size} selected",
+                            Modifier.weight(1f).semantics {
+                                contentDescription = "${selection.size} selected"
+                            },
+                        )
                         TextButton({ panel = "move" }) { Text("Move") }
                         TextButton({
                             confirm =
@@ -240,7 +275,7 @@ class LabActivity : ComponentActivity() {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (grid.isEmpty())
                     Column(
-                        Modifier.fillMaxSize().padding(28.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -274,7 +309,14 @@ class LabActivity : ComponentActivity() {
                                         else androidx.compose.ui.graphics.Color.Transparent,
                                         RoundedCornerShape(14.dp),
                                     )
+                                    .semantics {
+                                        selected = chosen
+                                        role = Role.Button
+                                    }
                                     .combinedClickable(
+                                        onClickLabel =
+                                            if (selection.isEmpty()) "Show sticker actions"
+                                            else "Toggle selection",
                                         onClick = {
                                             if (selection.isEmpty()) detail = sticker
                                             else select(sticker.filename)
@@ -286,7 +328,7 @@ class LabActivity : ComponentActivity() {
                                 Artwork(
                                     sticker,
                                     Modifier.fillMaxSize().padding(7.dp),
-                                    "Sticker in ${sticker.pack.name}",
+                                    "${if(sticker.pack.animated) "Animated sticker" else "Sticker"} ${sticker.pack.personal.indexOf(sticker.filename)+1} in ${sticker.pack.name}",
                                 )
                                 if (chosen) Text("✓", Modifier.align(Alignment.TopEnd))
                             }
@@ -302,12 +344,11 @@ class LabActivity : ComponentActivity() {
                 close = { editing = null },
             ) { _, output, asNew ->
                 withContext(Dispatchers.IO) {
-                    val updated =
-                        if (asNew) {
-                            val dest =
-                                destinations(packs, mapOf(0 to (output.frames > 1))).single().pack
-                            store.append(dest, listOf(output), false, true)
-                        } else store.replaceSticker(s, output)
+                    if (asNew) {
+                        val dest =
+                            destinations(packs, mapOf(0 to (output.frames > 1))).single().pack
+                        store.append(dest, listOf(output), false, true)
+                    } else store.replaceSticker(s, output)
                 }
                 notice(
                     if (asNew) "Saved in your library"
@@ -357,8 +398,12 @@ class LabActivity : ComponentActivity() {
                     }) {
                         Text("Save to device")
                     }
+                    Text(
+                        "To recover cropped or erased areas, import the original again.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Text(p.name, style = MaterialTheme.typography.titleLarge)
-                    Row {
+                    FlowRow {
                         TextButton({
                             selection = setOf(s.filename)
                             detail = null
@@ -373,7 +418,7 @@ class LabActivity : ComponentActivity() {
                             Text("Delete")
                         }
                     }
-                    Row {
+                    FlowRow {
                         for (delta in listOf(-1, 1)) TextButton(
                             {
                                 val names = p.personal.toMutableList()
@@ -406,7 +451,11 @@ class LabActivity : ComponentActivity() {
                         if (automaticNumber(current.id) != null)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Add automatically", Modifier.weight(1f))
-                                Switch(auto, { auto = it })
+                                Switch(
+                                    auto,
+                                    { auto = it },
+                                    Modifier.semantics { contentDescription = "Add automatically" },
+                                )
                             }
                         TextButton({ panel = "deletePack" }) { Text("Delete pack") }
                     }
@@ -470,7 +519,7 @@ class LabActivity : ComponentActivity() {
                                     }) {
                                     val full = p.personal.size + selection.size > 30
                                     TextButton({
-                                        if (full) name = (p.name + " 2").take(100)
+                                        if (full) name = packs.continuation(p).name
                                         else change(packs.move(selection, p)) { filter = p.id }
                                     }) {
                                         Text(
@@ -488,7 +537,11 @@ class LabActivity : ComponentActivity() {
                             if (!moving)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Animated", Modifier.weight(1f))
-                                    Switch(motion, { motion = it })
+                                    Switch(
+                                        motion,
+                                        { motion = it },
+                                        Modifier.semantics { contentDescription = "Animated pack" },
+                                    )
                                 }
                         }
                     }

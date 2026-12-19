@@ -62,11 +62,14 @@ class FoundationTest {
     }
 
     @Test
-    fun unsupportedAnimationsDoNotBecomeStills() {
-        for (name in listOf("motion.png")) {
-            val failure = runCatching { fromImage(fixture(name)) }.exceptionOrNull()
-            assertTrue(name, failure?.message?.contains("nimated") == true)
-        }
+    fun animatedPngAndCorruption() {
+        val bytes = fixture("motion.png")
+        val output = fromImage(bytes)
+        output.validate()
+        assertEquals(4, output.frames)
+        assertEquals(800, output.durationMs)
+        bytes[bytes.size / 2] = bytes[bytes.size / 2].inc()
+        assertTrue(runCatching { fromImage(bytes) }.isFailure)
         assertTrue(runCatching { fromImage(byteArrayOf(1, 2, 3, 4)) }.isFailure)
     }
 
@@ -84,6 +87,24 @@ class FoundationTest {
                     .isFailure
             )
             assertTrue(runCatching { result.copy(durationMs = 1).validate() }.isFailure)
+        }
+    }
+
+    @Test
+    fun cancelBetweenVideoFrames() {
+        val file = File(app.cacheDir, "cancel.mov")
+        try {
+            file.writeBytes(fixture("sample.mov"))
+            var calls = 0
+            val result = runCatching {
+                videoFrames(app, Uri.fromFile(file), 0, 600) {
+                    if (++calls == 2) throw kotlinx.coroutines.CancellationException()
+                }
+            }
+            assertTrue(result.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            assertEquals(2, calls)
+        } finally {
+            file.delete()
         }
     }
 

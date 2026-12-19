@@ -8,6 +8,7 @@ android {
     if (providers.gradleProperty("fixtureSender").isPresent && providers.gradleProperty("isolatedChecks").isPresent) {
         sourceSets["androidTest"].apply {
             java.srcDir("src/sender/java")
+            kotlin.srcDir("src/sender/kotlin")
             manifest.srcFile("src/sender/AndroidManifest.xml")
         }
     }

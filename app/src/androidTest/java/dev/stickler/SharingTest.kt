@@ -71,6 +71,25 @@ class SharingTest {
     }
 
     @Test
+    fun customOverflowUsesNewDraft() {
+        check(app.packageName.endsWith(".checks"))
+        val store = app.packs
+        check(store.all().isEmpty())
+        try {
+            val first = customPack("Cats", false)
+            val second = customPack("Cats 2", false)
+            val next = listOf(first, second).continuation(second)
+            assertEquals("Cats 3", next.name)
+            val stored = store.append(next, listOf(sample(1, false)), false, localOnly = true)
+            assertFalse(stored.published)
+            assertFalse(stored.automatic)
+            assertEquals(next.name, stored.name)
+        } finally {
+            store.reconcile(store.all(), emptyList())
+        }
+    }
+
+    @Test
     fun atomicBatch() {
         if (!app.packageName.endsWith(".checks")) return
         val store = app.packs

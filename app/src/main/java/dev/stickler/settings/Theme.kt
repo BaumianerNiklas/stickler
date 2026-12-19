@@ -28,5 +28,12 @@ fun SticklerTheme(content: @Composable () -> Unit) {
                 primaryContainer = Color(0xffffd9e2),
                 onPrimaryContainer = Color(0xff45041a),
             )
+    val view = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        val window = (context as? android.app.Activity)?.window ?: return@SideEffect
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        bars.isAppearanceLightStatusBars = !dark
+        bars.isAppearanceLightNavigationBars = !dark
+    }
     MaterialTheme(colorScheme = scheme, content = content)
 }

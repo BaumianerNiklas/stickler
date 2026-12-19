@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -30,13 +31,20 @@ private val palette =
 
 @Composable
 private fun Swatches(current: Int, onPick: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (color in palette) FilterChip(
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((index, color) in palette.withIndex()) FilterChip(
             color == current,
             { onPick(color) },
             {
                 Box(
                     Modifier.size(18.dp)
+                        .semantics {
+                            contentDescription =
+                                listOf("White", "Black", "Yellow", "Cyan", "Pink", "Green")[index]
+                        }
                         .background(
                             androidx.compose.ui.graphics.Color(color),
                             androidx.compose.foundation.shape.CircleShape,
@@ -271,7 +279,13 @@ fun Editor(
                             }
                             if (tool == "Erase" || tool == "Restore") {
                                 Text("Brush · ${brushWidth.toInt()} px")
-                                Slider(brushWidth, { brushWidth = it }, valueRange = 3f..112f)
+                                Slider(
+                                    brushWidth,
+                                    { brushWidth = it },
+                                    modifier =
+                                        Modifier.semantics { contentDescription = "Brush width" },
+                                    valueRange = 3f..112f,
+                                )
                             } else
                                 Text(
                                     "Tap the subject to keep. Pinch to zoom. Framing and captions appear after you leave Cutout."
@@ -283,6 +297,7 @@ fun Editor(
                             Slider(
                                 f.zoom,
                                 { update(edit.copy(frame = f.copy(zoom = it))) },
+                                modifier = Modifier.semantics { contentDescription = "Zoom" },
                                 valueRange = .1f..5f,
                             )
                             Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -311,6 +326,10 @@ fun Editor(
                             Slider(
                                 edit.outline.toFloat(),
                                 { update(edit.copy(outline = it.toInt())) },
+                                modifier =
+                                    Modifier.semantics {
+                                        contentDescription = "Sticker outline width"
+                                    },
                                 valueRange = 0f..24f,
                             )
                             Swatches(edit.color) { update(edit.copy(color = it)) }
@@ -371,6 +390,10 @@ fun Editor(
                                 Slider(
                                     caption.stroke,
                                     { change(caption.copy(stroke = it)) },
+                                    modifier =
+                                        Modifier.semantics {
+                                            contentDescription = "Caption outline width"
+                                        },
                                     valueRange = 0f..16f,
                                 )
                             }
@@ -411,6 +434,8 @@ fun Editor(
                                     cursor = it.toInt()
                                     if (edit.extract != null) update(edit.copy(extract = cursor))
                                 },
+                                modifier =
+                                    Modifier.semantics { contentDescription = "Current frame" },
                                 valueRange = 0f..(count - 1).toFloat(),
                             )
                             Text("Trim")
@@ -427,12 +452,15 @@ fun Editor(
                                         )
                                     }
                                 },
+                                modifier =
+                                    Modifier.semantics { contentDescription = "Trim animation" },
                                 valueRange = 0f..(count - 1).toFloat(),
                             )
                             Text("Speed · %.2f×".format(edit.speed))
                             Slider(
                                 edit.speed,
                                 { update(edit.copy(speed = it)) },
+                                modifier = Modifier.semantics { contentDescription = "Speed" },
                                 valueRange = .25f..3f,
                                 steps = 10,
                             )
@@ -456,7 +484,7 @@ fun Editor(
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (existing || batch)
                         TextButton({ submit(true) }, enabled = !busy) {
                             Text(if (existing) "Save as new" else "Apply styling to all")

@@ -9,14 +9,14 @@ import kotlin.math.max
 
 // PNG animation control must precede the first image data chunk. Avoid silently
 // importing just the poster frame on decoders that do not support APNG.
-private fun checkPng(stream: DataInputStream) {
+private fun animated(stream: DataInputStream): Boolean {
     stream.readLong()
     while (true) {
         val length = stream.readInt()
         require(length >= 0)
         when (stream.readInt()) {
-            0x49444154 -> return // IDAT
-            0x6163544c -> error("Animated PNG needs a frame decoder")
+            0x49444154 -> return false // IDAT
+            0x6163544c -> return true
         }
         var left = length.toLong() + 4
         while (left > 0) {
@@ -101,7 +101,11 @@ fun imageFrames(context: Context, uri: Uri): Frames {
                 }
                 return webpFrames(buffer.toByteArray())
             }
-            0x89504e47.toInt() -> checkPng(stream)
+            0x89504e47.toInt() ->
+                if (animated(stream)) {
+                    return DataInputStream(requireNotNull(resolver.openInputStream(uri)).buffered())
+                        .use(::animatedPng)
+                }
             0x47494638 -> return gif(stream)
         }
     }

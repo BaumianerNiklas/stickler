@@ -47,7 +47,7 @@ Show one preview for mixed batches, with counts per destination. Each new pack r
 
 ### Editing and removal
 
-Allow incomplete packs locally. Only offer dummy stickers when exporting or when a move or deletion would leave an installed pack below three stickers. Cancel the move or deletion if the user declines the replacements.
+Allow incomplete packs locally. **Save in Stickler only** creates a draft or extends an existing draft. Emptying a pack returns it to draft status after a warning. Only offer dummy stickers when exporting or when a move or deletion would leave an installed pack below three stickers. Cancel the move or deletion if the user declines the replacements.
 
 Users can rename automatic packs, reorder or remove stickers, change icons and turn off automatic additions per pack. Renaming preserves the automatic placement setting. Default the icon to the first personal sticker and allow choosing another sticker from the pack. Use a still frame for animated stickers.
 
@@ -89,7 +89,7 @@ Allow saving individual stickers to the device as WebP files. Exclude social sha
 
 Export the whole library as a ZIP with finished WebP stickers and a versioned JSON manifest. Preserve pack names, icons, ordering, membership and app preferences. Exclude original media and temporary files.
 
-Validate the entire backup before modifying the library. Default to merging, keeping existing stickers and skipping exact duplicates. Require explicit confirmation to replace the entire library.
+Validate the entire backup before modifying the library. Default to merging, keeping existing stickers and skipping exact duplicates. Require explicit confirmation to replace the entire library. Merging into a populated library keeps the current settings. Restoring to an empty library or replacing it restores the saved settings. Restored packs with fewer than three personal stickers stay drafts until the user approves temporary stickers.
 
 Defer scheduled backups. When available, leave them off by default and let the user choose a destination folder through the Android system picker.
 

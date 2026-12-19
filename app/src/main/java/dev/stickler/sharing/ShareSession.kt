@@ -59,7 +59,10 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
     private var started = false
     private var mime: String? = null
     private var library by mutableStateOf(emptyList<Pack>())
-    private val known = mutableMapOf<String, Pack>()
+    private var known = emptyMap<String, Sticker>()
+
+    fun original(item: Item) = item.fingerprint?.let { known[it] }
+
     val items = mutableStateListOf<Item>()
     val saved = mutableStateMapOf<String, Pack>()
     val completed = mutableStateListOf<String>()
@@ -82,15 +85,18 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
         working = true
         viewModelScope.launch {
             try {
+                val originals = mutableMapOf<String, Sticker>()
                 library =
                     withContext(Dispatchers.IO) {
                         store.all().also { packs ->
                             for (pack in packs) for (name in pack.personal) {
                                 val file = store.file(pack.id, name)
-                                if (file.isFile) known[file.readBytes().digest()] = pack
+                                if (file.isFile)
+                                    originals[file.readBytes().digest()] = Sticker(pack, name)
                             }
                         }
                     }
+                known = originals
                 for (index in items.indices) convert(index)
                 plan()
             } catch (e: CancellationException) {
@@ -147,15 +153,16 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                         selection = Selection(0, if (total > 10000) 3000 else total.toInt()),
                     )
             }
-            val range = items[i].selection
+            val current = items[i]
+            val range = current.selection
             items[i] =
                 withContext(Dispatchers.IO) {
                     val settings = getApplication<Application>().stickler.settings.values.first()
-                    var edit = items[i].edit
+                    var edit = current.edit
                     val defaults = edit == Edit() && (settings.outline > 0 || settings.autoCutout)
                     val output =
                         if (defaults || edit != Edit()) {
-                            val source = frames(items[i])
+                            val source = frames(current) { ensureActive() }
                             if (defaults) {
                                 edit = edit.copy(outline = settings.outline)
                                 if (settings.autoCutout && source.images.size == 1)
@@ -171,13 +178,13 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                             }
                             edit.encode(source)
                         } else if (range == null) photo(getApplication(), uri)
-                        else video(getApplication(), uri, range.start, range.length)
+                        else frames(current) { ensureActive() }.encode()
                     output.validate()
                     val compact =
                         output.copy(
                             preview = Bitmap.createScaledBitmap(output.preview, 96, 96, true)
                         )
-                    items[i].copy(
+                    current.copy(
                         result = compact,
                         edit = edit,
                         fingerprint = output.bytes.digest(),
@@ -204,7 +211,9 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
     private fun plan() {
         val unique = items.filter { it.result != null }.distinctBy { it.fingerprint }
         val existing =
-            unique.filter { it.fingerprint in known }.groupBy { known.getValue(it.fingerprint!!) }
+            unique
+                .filter { it.fingerprint in known }
+                .groupBy { known.getValue(it.fingerprint!!).pack }
         val fresh = unique.filterNot { it.fingerprint in known }
         val planned =
             destinations(library, fresh.associate { it.index to (it.result!!.frames > 1) })
@@ -218,13 +227,19 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
     fun options(group: Destination) =
         library.filter { option ->
             option.animated == group.pack.animated &&
-                option.personal.size + group.items.size <= 30 &&
+                (option.personal.size + group.items.size <= 30 || option.id.startsWith("custom")) &&
                 groups.none { it.pack.id == option.id }
         }
 
     fun choose(group: Destination, pack: Pack?) {
         if (pack == null) plan()
-        else groups = groups.map { if (it == group) group.copy(pack = pack) else it }
+        else {
+            val destination =
+                if (pack.personal.size + group.items.size > 30)
+                    (library + groups.map { it.pack }).continuation(pack)
+                else pack
+            groups = groups.map { if (it == group) group.copy(pack = destination) else it }
+        }
     }
 
     fun duplicate(item: Item) =
@@ -240,16 +255,17 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
         plan()
     }
 
-    fun frames(item: Item): Frames {
+    fun frames(item: Item, checkActive: () -> Unit = {}): Frames {
         val clip = item.selection
         return if (clip == null) imageFrames(getApplication(), item.uri)
-        else videoFrames(getApplication(), item.uri, clip.start, clip.length)
+        else videoFrames(getApplication(), item.uri, clip.start, clip.length, checkActive)
     }
 
     suspend fun apply(item: Item, edit: Edit, output: Output, batch: Boolean) {
+        val snapshot = items.toList()
         val edits =
             withContext(Dispatchers.IO) {
-                items
+                snapshot
                     .filter { it == item || batch && it.result != null }
                     .map { current ->
                         var change =
@@ -263,7 +279,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                         val result =
                             if (current == item) output
                             else {
-                                val source = frames(current)
+                                val source = frames(current) { ensureActive() }
                                 if (edit.automaticCutout && source.images.size == 1)
                                     change =
                                         change.copy(
@@ -323,10 +339,14 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                         ?: when {
                             existing(group) ->
                                 withContext(Dispatchers.IO) {
+                                    val before = store.all()
+                                    check(group.pack in before) {
+                                        "Pack changed. Please share again."
+                                    }
                                     if (!group.pack.published && !localOnly)
                                         store.reconcile(
-                                            library,
-                                            library.updated(group.pack.copy(published = true)),
+                                            before,
+                                            before.updated(group.pack.copy(published = true)),
                                             consent,
                                         )
                                     store.get(id) ?: error("Pack no longer available")
@@ -349,7 +369,12 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = e.message ?: "Could not save this pack."
+                message =
+                    if (
+                        e is java.io.IOException || e is android.database.sqlite.SQLiteFullException
+                    )
+                        "Could not save. Check free space and try again."
+                    else e.message ?: "Could not save this pack."
             } finally {
                 working = false
             }
