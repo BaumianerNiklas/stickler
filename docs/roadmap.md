@@ -39,3 +39,9 @@ Verify Stickler works offline from first launch. Evaluate sending through WhatsA
 ## Deferred work
 
 Signal, iOS, sound, scheduled backups, URL downloads, animated background removal, specialized formats and distribution are outside these milestones. See the [product brief](product.md) for the full feature scope.
+
+## Milestone 2 verification
+
+The Samsung Android 17 share sheet listed the isolated build under More. Cancelling the temporary sticker prompt wrote no sticker. The mixed image/video batch showed separate destinations. After trimming a three-second video to about 1.5 seconds and confirming its two placeholders, WhatsApp accepted the pack and returned to the fixture sender. The phone disconnected before cleanup. The disposable package IDs are `dev.stickler.prototype.checks` and `dev.stickler.prototype.checks.test`.
+
+For manual reproduction, build with `./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest` and install both debug APKs on a clean target. Run `adb shell am start -S -n dev.stickler.prototype.checks.test/dev.stickler.fixtures.SenderActivity --es mode mixed --ez chooser true`. Other modes are `still`, `gif` and `video`. The sender only shares bundled fixtures and is excluded from normal builds.

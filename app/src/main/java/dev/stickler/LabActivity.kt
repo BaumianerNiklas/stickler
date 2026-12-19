@@ -19,6 +19,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.stickler.library.*
 import dev.stickler.media.*
 import dev.stickler.settings.Theme
+import dev.stickler.sharing.ShareActivity
+import dev.stickler.whatsapp.installIntent
 import kotlinx.coroutines.*
 
 class LabActivity : ComponentActivity() {
@@ -41,8 +43,6 @@ class LabActivity : ComponentActivity() {
         val packs = library ?: return LinearProgressIndicator()
         var status by remember { mutableStateOf("Local packs • installation requires WhatsApp") }
         var busy by remember { mutableStateOf(false) }
-        var start by remember { mutableStateOf("0") }
-        var length by remember { mutableStateOf("3000") }
         var pending by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
         val scope = rememberCoroutineScope()
         fun runJob(job: () -> String) {
@@ -93,13 +93,15 @@ class LabActivity : ComponentActivity() {
             }
         }
         val pick =
-            rememberLauncherForActivityResult(GetContent()) { uri ->
-                if (uri != null) add { photo(applicationContext, uri) }
-            }
-        val clip =
-            rememberLauncherForActivityResult(GetContent()) { uri ->
-                if (uri != null)
-                    add { video(applicationContext, uri, start.toLong(), length.toInt()) }
+            rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
+                if (uris.isNotEmpty())
+                    startActivity(
+                        Intent(this, ShareActivity::class.java).apply {
+                            action = Intent.ACTION_SEND_MULTIPLE
+                            type = "*/*"
+                            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                        }
+                    )
             }
         val install =
             rememberLauncherForActivityResult(StartActivityForResult()) {
@@ -107,7 +109,7 @@ class LabActivity : ComponentActivity() {
                     if (it.resultCode == RESULT_OK) "WhatsApp accepted the pack. Check the tray."
                     else
                         it.data?.getStringExtra("validation_error")
-                            ?: "Installation cancelled or rejected"
+                            ?: "WhatsApp closed without confirming an addition or update."
             }
         pending?.let { (message, action) ->
             AlertDialog(
@@ -146,23 +148,12 @@ class LabActivity : ComponentActivity() {
                     }
                 }
                 Text(if (busy) "Working…" else status)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ pick.launch("image/*") }, enabled = !busy) { Text("Image") }
-                    Button({ clip.launch("video/*") }, enabled = !busy) { Text("Video") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        start,
-                        { start = it.filter(Char::isDigit) },
-                        Modifier.weight(1f),
-                        label = { Text("Start (ms)") },
-                    )
-                    OutlinedTextField(
-                        length,
-                        { length = it.filter(Char::isDigit) },
-                        Modifier.weight(1f),
-                        label = { Text("Length (ms)") },
-                    )
+                Button(
+                    { pick.launch(arrayOf("image/*", "video/*")) },
+                    Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                ) {
+                    Text("Choose photos and videos")
                 }
                 Row {
                     for (motion in listOf(false, true)) {
@@ -230,12 +221,7 @@ class LabActivity : ComponentActivity() {
                         }
                         Button(
                             {
-                                val intent =
-                                    Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK")
-                                        .setPackage("com.whatsapp")
-                                        .putExtra("sticker_pack_id", pack.id)
-                                        .putExtra("sticker_pack_authority", store.authority)
-                                        .putExtra("sticker_pack_name", pack.name)
+                                val intent = installIntent(store.authority, pack)
                                 if (intent.resolveActivity(packageManager) != null)
                                     install.launch(intent)
                                 else status = "WhatsApp unavailable"

@@ -5,6 +5,12 @@ plugins {
 }
 
 android {
+    if (providers.gradleProperty("fixtureSender").isPresent && providers.gradleProperty("isolatedChecks").isPresent) {
+        sourceSets["androidTest"].apply {
+            java.srcDir("src/sender/java")
+            manifest.srcFile("src/sender/AndroidManifest.xml")
+        }
+    }
     namespace = "dev.stickler"
     compileSdk = 37
     defaultConfig {

@@ -12,8 +12,8 @@ data class Pack(
     val id: String,
     val version: Long,
     val personal: List<String>,
-    val animated: Boolean = id == "motion",
-    val name: String = "Stickler • $id",
+    val animated: Boolean = id.startsWith("motion"),
+    val name: String = packName(id),
 ) {
     val missing
         get() = (3 - personal.size).coerceAtLeast(0)
@@ -43,7 +43,7 @@ fun sample(number: Int, animated: Boolean): Output {
 }
 
 internal fun validLabId(id: String) =
-    id in listOf("still", "motion") || id.matches(Regex("test([1-9]|10|11)"))
+    automaticNumber(id) != null || id.matches(Regex("test([1-9]|10|11)"))
 
 class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
     private val db by database
@@ -70,11 +70,29 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
     ) {
         require(validLabId(id))
         val old = get(id) ?: Pack(id, 0, emptyList())
-        val key = UUID.randomUUID().toString()
+        change(old, listOfNotNull(add), removeAll, consent)
+    }
+
+    @Synchronized
+    fun append(destination: Pack, outputs: List<Output>, consent: Boolean): Pack {
+        require(outputs.isNotEmpty() && automaticNumber(destination.id) != null)
+        val current = get(destination.id) ?: Pack(destination.id, 0, emptyList())
+        check(current == destination) { "Pack changed. Reopen the preview to try again." }
+        return change(current, outputs, false, consent)
+    }
+
+    private fun change(
+        old: Pack,
+        additions: List<Output>,
+        removeAll: Boolean,
+        consent: Boolean,
+    ): Pack {
+        val id = old.id
+        val keys = additions.map { UUID.randomUUID().toString() }
         val names =
             when {
                 removeAll -> emptyList()
-                add != null -> old.personal + "$key.webp"
+                keys.isNotEmpty() -> old.personal + keys.map { "$it.webp" }
                 else -> old.personal.dropLast(1)
             }
         val next =
@@ -100,7 +118,8 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         try {
             if (names.isNotEmpty()) {
                 file(id, "").mkdirs()
-                if (add != null) {
+                additions.forEachIndexed { index, add ->
+                    val key = keys[index]
                     require((add.frames > 1) == next.animated)
                     add.validate()
                     publish("$key.webp", add.bytes)
@@ -131,6 +150,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         for (route in listOf("metadata", "metadata/$id", "stickers/$id")) {
             app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
         }
+        return next
     }
 
     fun fillTo(count: Int) {

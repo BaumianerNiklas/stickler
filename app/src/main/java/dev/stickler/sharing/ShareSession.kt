@@ -1,0 +1,257 @@
+package dev.stickler.sharing
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.Size
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.stickler.library.*
+import dev.stickler.media.*
+import dev.stickler.stickler
+import java.security.MessageDigest
+import kotlinx.coroutines.*
+
+@Suppress("DEPRECATION")
+fun streams(intent: Intent): List<Uri> {
+    if (intent.action !in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE))
+        return emptyList()
+    val extra = intent.extras?.get(Intent.EXTRA_STREAM)
+    val uris =
+        when (extra) {
+            is Uri -> listOf(extra)
+            is List<*> -> extra.filterIsInstance<Uri>()
+            else -> emptyList()
+        }
+    val clip = intent.clipData
+    return uris
+        .ifEmpty {
+            if (clip == null) emptyList()
+            else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull()
+        }
+        .distinct()
+}
+
+data class Selection(val start: Long, val length: Int)
+
+data class Item(
+    val index: Int,
+    val uri: Uri,
+    val source: Bitmap? = null,
+    val duration: Long? = null,
+    val selection: Selection? = null,
+    val result: Output? = null,
+    val problem: String? = null,
+    val fingerprint: String? = null,
+)
+
+private fun ByteArray.digest() = MessageDigest.getInstance("SHA-256").digest(this).contentToString()
+
+class ShareSession(app: Application) : AndroidViewModel(app) {
+    private val store = app.stickler.packs
+    private val resolver = app.contentResolver
+    private var started = false
+    private var mime: String? = null
+    private var library by mutableStateOf(emptyList<Pack>())
+    private val known = mutableMapOf<String, Pack>()
+    val items = mutableStateListOf<Item>()
+    val saved = mutableStateMapOf<String, Pack>()
+    val completed = mutableStateListOf<String>()
+    var sending by mutableStateOf<String?>(null)
+    var working by mutableStateOf(false)
+    var message by mutableStateOf<String?>(null)
+    var groups by mutableStateOf(emptyList<Destination>())
+        private set
+
+    fun start(intent: Intent) {
+        if (started) return
+        started = true
+        mime = intent.type
+        val uris = runCatching { streams(intent) }.getOrDefault(emptyList())
+        if (uris.isEmpty()) {
+            message = "Share an image or video file to get started."
+            return
+        }
+        items.addAll(uris.mapIndexed { i, uri -> Item(i, uri) })
+        working = true
+        viewModelScope.launch {
+            try {
+                library =
+                    withContext(Dispatchers.IO) {
+                        store.all().also { packs ->
+                            for (pack in packs) for (name in pack.personal) {
+                                val file = store.file(pack.id, name)
+                                if (file.isFile) known[file.readBytes().digest()] = pack
+                            }
+                        }
+                    }
+                for (index in items.indices) convert(index)
+                plan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "Could not read the library. Reopen Stickler to try again."
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    private suspend fun convert(i: Int) {
+        val uri = items[i].uri
+        try {
+            require(
+                uri.scheme == "content" && uri.authority?.substringAfterLast('@') != store.authority
+            ) {
+                "Share a readable media file."
+            }
+            val video =
+                withContext(Dispatchers.IO) {
+                    val type = resolver.getType(uri) ?: mime
+                    type?.startsWith("video/") == true ||
+                        (type?.startsWith("image/") != true &&
+                            uri.lastPathSegment?.substringAfterLast('.')?.lowercase() in
+                                listOf("mp4", "webm", "mkv", "mov"))
+                }
+            if (items[i].source == null) {
+                val thumb =
+                    withContext(Dispatchers.IO) {
+                        runCatching { resolver.loadThumbnail(uri, Size(256, 256), null) }
+                            .getOrNull()
+                    }
+                items[i] = items[i].copy(source = thumb)
+            }
+            if (video && items[i].duration == null) {
+                val total =
+                    withContext(Dispatchers.IO) {
+                        val reader = MediaMetadataRetriever()
+                        try {
+                            reader.setDataSource(getApplication(), uri)
+                            reader
+                                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                ?.toLongOrNull() ?: error("Cannot read video duration")
+                        } finally {
+                            reader.release()
+                        }
+                    }
+                require(total >= 100) { "Video must be at least 0.1 seconds long." }
+                items[i] =
+                    items[i].copy(
+                        duration = total,
+                        selection = Selection(0, if (total > 10000) 3000 else total.toInt()),
+                    )
+            }
+            val range = items[i].selection
+            items[i] =
+                withContext(Dispatchers.IO) {
+                    val output =
+                        if (range == null) photo(getApplication(), uri)
+                        else video(getApplication(), uri, range.start, range.length)
+                    output.validate()
+                    val compact =
+                        output.copy(
+                            preview = Bitmap.createScaledBitmap(output.preview, 96, 96, true)
+                        )
+                    items[i].copy(
+                        result = compact,
+                        fingerprint = output.bytes.digest(),
+                        source = null,
+                        problem = null,
+                    )
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val reason =
+                when (e) {
+                    is SecurityException -> "Access expired. Share the file again."
+                    is IllegalArgumentException,
+                    is IllegalStateException ->
+                        e.message?.takeUnless { it.startsWith("Failed requirement") }
+                    else -> null
+                }
+            items[i] =
+                items[i].copy(problem = reason ?: "Cannot read this file. Try another format.")
+        }
+    }
+
+    private fun plan() {
+        val unique = items.filter { it.result != null }.distinctBy { it.fingerprint }
+        val existing =
+            unique.filter { it.fingerprint in known }.groupBy { known.getValue(it.fingerprint!!) }
+        val fresh = unique.filterNot { it.fingerprint in known }
+        val planned =
+            destinations(library, fresh.associate { it.index to (it.result!!.frames > 1) })
+        groups =
+            planned +
+                existing
+                    .filterKeys { pack -> planned.none { it.pack.id == pack.id } }
+                    .map { (pack, duplicates) -> Destination(pack, duplicates.map { it.index }) }
+    }
+
+    fun duplicate(item: Item) =
+        item.fingerprint != null &&
+            (item.fingerprint in known ||
+                items.any { it.index < item.index && it.fingerprint == item.fingerprint })
+
+    fun existing(group: Destination) =
+        items.first { it.index == group.items.first() }.fingerprint in known
+
+    fun remove(item: Item) {
+        items.remove(item)
+        plan()
+    }
+
+    fun retry(item: Item, selection: Selection? = item.selection) {
+        if (working || saved.isNotEmpty()) return
+        val i = items.indexOf(item)
+        if (i < 0) return
+        items[i] =
+            item.copy(result = null, selection = selection, fingerprint = null, problem = null)
+        working = true
+        viewModelScope.launch {
+            try {
+                convert(i)
+                plan()
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    fun submit(group: Destination, consent: Boolean) {
+        if (working || sending != null) return
+        working = true
+        message = null
+        viewModelScope.launch {
+            try {
+                val id = group.pack.id
+                val result =
+                    saved[id]
+                        ?: when {
+                            existing(group) -> group.pack
+                            else -> {
+                                val outputs =
+                                    group.items.map { index ->
+                                        items.first { it.index == index }.result!!
+                                    }
+                                withContext(Dispatchers.IO) {
+                                    store.append(group.pack, outputs, consent)
+                                }
+                            }
+                        }
+                saved[id] = result
+                sending = id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = e.message ?: "Could not save this pack."
+            } finally {
+                working = false
+            }
+        }
+    }
+}
