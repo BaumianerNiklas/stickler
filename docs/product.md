@@ -33,7 +33,7 @@ Each Stickler pack corresponds to one WhatsApp pack. Each sticker belongs to one
 
 WhatsApp requires 3–30 stickers of the same kind per pack. Before adding an undersized pack, explain the minimum in a small dialog and offer to fill the gap with one or two original mascot stickers of the matching kind. Only add them with consent. Replace them automatically as personal stickers arrive.
 
-Request updates to installed packs after changes. Offer an explicit WhatsApp update action. Temporary stickers worked on the [test phone](prototype-results.md), but automatic refresh timing remains unverified.
+Request updates to installed packs after changes. Offer an explicit WhatsApp update action. Temporary stickers worked on the [test phone](verification.md#whatsapp-observations), but automatic refresh timing remains unverified.
 
 ### WhatsApp constraints
 
@@ -101,4 +101,4 @@ Keep stickers silent by default. Defer optional sounds, SVG, Telegram TGS, Live 
 
 Keep conversion reusable across messaging apps. Investigate Signal export separately and revisit iOS after validating the Android experience.
 
-See the [architecture](architecture.md), [prototype plan](prototype.md) and [implementation roadmap](roadmap.md).
+See the [architecture](architecture.md), [verification guide](verification.md) and [implementation roadmap](roadmap.md).

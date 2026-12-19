@@ -31,4 +31,4 @@ The app uses ImageDecoder, Movie, MediaMetadataRetriever, Android graphics and a
 
 Prefer broad compatibility. Measure per-device download size against a soft 40 MB target, including native libraries and the bundled model.
 
-See the [prototype plan](prototype.md) for the first checks.
+See the [verification guide](verification.md) for device checks and known limits.

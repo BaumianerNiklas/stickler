@@ -35,6 +35,6 @@ Rebuild after testing because the isolated build uses the same APK output direct
 
 ## Status
 
-See [verification by milestone](docs/roadmap.md), [physical WhatsApp observations](docs/prototype-results.md) and [the product brief](docs/product.md). Codec support depends on the device. Long animated images may need shortening before import. Signal and publishing are deferred.
+See [verification and WhatsApp observations](docs/verification.md), [open work](docs/roadmap.md) and [the product brief](docs/product.md). Codec support depends on the device. Long animated images may need shortening before import. Signal and publishing are deferred.
 
 Stickler is licensed under [GPL-3.0-or-later](LICENSE). The bundled MagicTouch model has its own [notice](app/src/main/assets/NOTICE.txt) and [Apache 2.0 license](app/src/main/assets/Apache-2.0.txt).
