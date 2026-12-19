@@ -43,7 +43,7 @@ The [Android guide](https://github.com/WhatsApp/stickers/blob/main/Android/READM
 
 Route each import to the newest compatible automatic pack with space, counting dummy stickers as replaceable slots. When none has room, create the next numbered pack in the appropriate series (Stickler, Stickler 2 or Stickler Animated, Stickler Animated 2). For a full custom pack, ask whether to create a numbered continuation or choose another compatible pack.
 
-Show one preview for mixed batches, with counts per destination. Each new pack requires its own explicit Add to WhatsApp action.
+Show mixed batches in one preview with counts per destination. Separate compact thumbnail rows with subtle dividers and place **Edit** and **Remove** side by side. Keep trimming under **Edit** → **Motion** except when selecting an excerpt from a video longer than 10 seconds. Each new pack requires its own explicit Add to WhatsApp action.
 
 ### Editing and removal
 

@@ -165,40 +165,62 @@ class ShareActivity : ComponentActivity() {
                             )
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
-                    items(state.items, key = { it.index }) { item ->
+                    itemsIndexed(state.items, key = { _, item -> item.index }) { index, item ->
                         Column {
-                            Preview(item, previewDark, if (single != null) height else 144.dp)
-                            if (single != null)
+                            if (single == null) {
+                                if (index > 0) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Preview(item, previewDark, 96.dp, Modifier.width(96.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        if (state.duplicate(item)) Text("Already included • no extra copy")
+                                        item.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                        if (editable) {
+                                            FlowRow {
+                                                if (item.problem != null)
+                                                    TextButton({ state.retry(item) }) { Text("Retry") }
+                                                else if (item.result != null)
+                                                    TextButton({ editing = item }) { Text("Edit") }
+                                                TextButton({ state.remove(item) }) { Text("Remove") }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Preview(item, previewDark, height, Modifier.fillMaxWidth())
                                 Box(Modifier.align(Alignment.CenterHorizontally)) {
                                     BackgroundToggle(previewDark, togglePreview)
                                 }
-                            if (state.duplicate(item)) Text("Already included • no extra copy")
-                            if (editable && state.items.size == 1)
-                                state.original(item)?.let { original ->
-                                    TextButton({
-                                        startActivity(
-                                            android.content
-                                                .Intent(
-                                                    this@ShareActivity,
-                                                    dev.stickler.LabActivity::class.java,
-                                                )
-                                                .putExtra("moveSticker", original.filename)
-                                        )
-                                        finish()
-                                    }) {
-                                        Text("Move existing sticker")
+                                if (state.duplicate(item)) Text("Already included • no extra copy")
+                                if (editable)
+                                    state.original(item)?.let { original ->
+                                        TextButton({
+                                            startActivity(
+                                                android.content
+                                                    .Intent(
+                                                        this@ShareActivity,
+                                                        dev.stickler.LabActivity::class.java,
+                                                    )
+                                                    .putExtra("moveSticker", original.filename)
+                                            )
+                                            finish()
+                                        }) {
+                                            Text("Move existing sticker")
+                                        }
                                     }
+                                item.problem?.let {
+                                    Text(it, color = MaterialTheme.colorScheme.error)
+                                    if (editable) TextButton({ state.retry(item) }) { Text("Retry") }
                                 }
-                            if (editable && single == null && item.result != null)
-                                TextButton({ editing = item }) { Text("Edit") }
-                            if (item.selection != null && editable)
-                                Trim(item) { state.retry(item, it) }
-                            item.problem?.let {
-                                Text(it, color = MaterialTheme.colorScheme.error)
-                                if (editable) TextButton({ state.retry(item) }) { Text("Retry") }
                             }
-                            if (editable && state.items.size > 1)
-                                TextButton({ state.remove(item) }) { Text("Remove") }
+                            // The editor only loads the selected excerpt of a long video.
+                            if (editable && (item.duration ?: 0L) > 10000)
+                                Trim(item) { state.retry(item, it) }
                         }
                     }
                     state.message?.let { item { Text(it) } }
@@ -389,11 +411,10 @@ private fun BackgroundToggle(dark: Boolean, toggle: () -> Unit) {
 }
 
 @Composable
-private fun Preview(item: Item, dark: Boolean, height: Dp) {
+private fun Preview(item: Item, dark: Boolean, height: Dp, modifier: Modifier) {
     val result = item.result
     Box(
-        Modifier.fillMaxWidth()
-            .height(height)
+        modifier.height(height)
             .background(if (dark) Night else Paper, RoundedCornerShape(12.dp))
             .dotPaper(if (dark) Paper else Night),
         contentAlignment = Alignment.Center,

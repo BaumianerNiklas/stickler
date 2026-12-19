@@ -81,6 +81,34 @@ class ConsentTest {
     }
 
     @Test
+    fun batchActionsAndTrimming() {
+        check(app.packageName.endsWith(".checks"))
+        app.startActivity(
+            Intent()
+                .setClassName(runner.context.packageName, "dev.stickler.fixtures.SenderActivity")
+                .putExtra("mode", "animations")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        find("New stickers")
+        repeat(2) {
+            val edit = android.graphics.Rect()
+            val remove = android.graphics.Rect()
+            find("Edit", true).getBoundsInScreen(edit)
+            find("Remove", true).getBoundsInScreen(remove)
+            assertEquals(edit.centerY(), remove.centerY())
+            assertTrue(runner.uiAutomation.rootInActiveWindow
+                .findAccessibilityNodeInfosByText("Trim video").isEmpty())
+            click("Edit")
+            click("Motion")
+            find("Trim")
+            click("Cancel")
+            click("Remove")
+        }
+        find("New sticker")
+        click("Cancel")
+    }
+
+    @Test
     fun cancelThenSaveDraft() {
         check(app.packageName.endsWith(".checks") && app.packs.all().isEmpty())
         try {
