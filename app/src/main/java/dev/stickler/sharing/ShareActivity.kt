@@ -19,11 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.stickler.editor.Editor
 import dev.stickler.library.Destination
-import dev.stickler.settings.Theme
+import dev.stickler.settings.SticklerTheme
 import dev.stickler.stickler
 import dev.stickler.whatsapp.installIntent
 import java.nio.ByteBuffer
@@ -36,10 +37,8 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         session.start(intent)
         setContent {
-            val theme by stickler.settings.theme.collectAsState(Theme.SYSTEM)
-            val dark = theme == Theme.DARK || theme == Theme.SYSTEM && isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-                ShareSheet(session, dark)
+            SticklerTheme {
+                ShareSheet(session, MaterialTheme.colorScheme.surface.luminance() < .5f)
             }
         }
     }

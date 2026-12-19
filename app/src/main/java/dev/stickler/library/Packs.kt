@@ -142,6 +142,8 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         after: List<Pack>,
         consent: Boolean = false,
         supplied: Map<String, ByteArray> = emptyMap(),
+        load: (String) -> ByteArray = { supplied.getValue(it) },
+        timestamps: Map<String, Long> = emptyMap(),
     ) {
         val existing = all()
         check(existing.toSet() == before.toSet()) { "Library changed. Please try again." }
@@ -195,9 +197,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
                     val source = locations[name]
                     if (source != null) require(original.getValue(source).animated == p.animated)
                     if (source == p.id) continue
-                    val bytes =
-                        if (source == null) supplied.getValue(name)
-                        else file(source, name).readBytes()
+                    val bytes = if (source == null) load(name) else file(source, name).readBytes()
                     val (frames, _) = inspect(bytes)
                     require((frames > 1) == p.animated)
                     val icon =
@@ -209,6 +209,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
                             .compress(Bitmap.CompressFormat.PNG, 100, png)
                     )
                     stage(p, name, bytes)
+                    timestamps[name]?.let { file(p.id, name).setLastModified(it) }
                     stage(p, name.removeSuffix(".webp") + ".png", png.toByteArray())
                     if (source != null)
                         file(p.id, name).setLastModified(file(source, name).lastModified())

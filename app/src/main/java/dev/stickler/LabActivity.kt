@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import dev.stickler.editor.Editor
 import dev.stickler.library.*
 import dev.stickler.media.webpFrames
-import dev.stickler.settings.Theme
+import dev.stickler.settings.SettingsPanel
+import dev.stickler.settings.SticklerTheme
 import dev.stickler.sharing.ShareActivity
 import dev.stickler.whatsapp.installIntent
 import kotlinx.coroutines.*
@@ -32,18 +33,16 @@ class LabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val theme by stickler.settings.theme.collectAsState(Theme.SYSTEM)
-            val dark = theme == Theme.DARK || theme == Theme.SYSTEM && isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+            SticklerTheme {
                 val library by store.changes.collectAsState(initial = null)
-                library?.let { Home(it, theme) }
+                library?.let { Home(it) }
             }
         }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Home(packs: List<Pack>, theme: Theme) {
+    private fun Home(packs: List<Pack>) {
         val scope = rememberCoroutineScope()
         val snack = remember { SnackbarHostState() }
         var filter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -316,6 +315,26 @@ class LabActivity : ComponentActivity() {
                 )
             }
         }
+        var exportName by rememberSaveable { mutableStateOf<String?>(null) }
+        val export =
+            rememberLauncherForActivityResult(CreateDocument("image/webp")) { uri ->
+                val name = exportName
+                if (uri != null && name != null)
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val pack = store.all().first { name in it.personal }
+                                store.file(pack.id, name).inputStream().use { input ->
+                                    requireNotNull(contentResolver.openOutputStream(uri, "wt"))
+                                        .use { input.copyTo(it) }
+                                }
+                            }
+                            notice("Sticker saved")
+                        } catch (e: Exception) {
+                            notice("Could not save this sticker")
+                        }
+                    }
+            }
         detail?.let { s ->
             val p = s.pack
             val index = p.personal.indexOf(s.filename)
@@ -330,6 +349,13 @@ class LabActivity : ComponentActivity() {
                         detail = null
                     }) {
                         Text("Edit sticker")
+                    }
+                    TextButton({
+                        exportName = s.filename
+                        detail = null
+                        export.launch("Sticker.webp")
+                    }) {
+                        Text("Save to device")
                     }
                     Text(p.name, style = MaterialTheme.typography.titleLarge)
                     Row {
@@ -362,25 +388,7 @@ class LabActivity : ComponentActivity() {
                 }
             }
         }
-        if (panel == "settings")
-            AlertDialog(
-                onDismissRequest = { panel = "" },
-                title = { Text("Settings") },
-                text = {
-                    Column {
-                        Text("Appearance")
-                        Theme.entries.forEach { option ->
-                            TextButton({ scope.launch { stickler.settings.setTheme(option) } }) {
-                                Text(
-                                    (if (theme == option) "✓ " else "") +
-                                        option.name.lowercase().replaceFirstChar { it.uppercase() }
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton({ panel = "" }) { Text("Done") } },
-            )
+        if (panel == "settings") SettingsPanel(packs) { panel = "" }
         if (panel == "manage" && current != null) {
             var name by remember { mutableStateOf(current.name) }
             var auto by remember { mutableStateOf(current.automatic) }

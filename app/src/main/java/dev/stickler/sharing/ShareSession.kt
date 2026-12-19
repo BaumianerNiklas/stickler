@@ -15,6 +15,7 @@ import dev.stickler.media.*
 import dev.stickler.stickler
 import java.security.MessageDigest
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 @Suppress("DEPRECATION")
 fun streams(intent: Intent): List<Uri> {
@@ -149,9 +150,27 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
             val range = items[i].selection
             items[i] =
                 withContext(Dispatchers.IO) {
+                    val settings = getApplication<Application>().stickler.settings.values.first()
+                    var edit = items[i].edit
+                    val defaults = edit == Edit() && (settings.outline > 0 || settings.autoCutout)
                     val output =
-                        if (items[i].edit != Edit()) items[i].edit.encode(frames(items[i]))
-                        else if (range == null) photo(getApplication(), uri)
+                        if (defaults || edit != Edit()) {
+                            val source = frames(items[i])
+                            if (defaults) {
+                                edit = edit.copy(outline = settings.outline)
+                                if (settings.autoCutout && source.images.size == 1)
+                                    edit =
+                                        edit.copy(
+                                            automaticCutout = true,
+                                            mask =
+                                                getApplication<Application>()
+                                                    .stickler
+                                                    .cutout
+                                                    .mask(source.images.first()),
+                                        )
+                            }
+                            edit.encode(source)
+                        } else if (range == null) photo(getApplication(), uri)
                         else video(getApplication(), uri, range.start, range.length)
                     output.validate()
                     val compact =
@@ -160,6 +179,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                         )
                     items[i].copy(
                         result = compact,
+                        edit = edit,
                         fingerprint = output.bytes.digest(),
                         source = null,
                         problem = null,

@@ -13,13 +13,41 @@ enum class Theme {
     DARK,
 }
 
+data class PreferencesSnapshot(
+    val theme: Theme = Theme.SYSTEM,
+    val dynamic: Boolean = true,
+    val outline: Int = 0,
+    val autoCutout: Boolean = false,
+)
+
 class Settings(context: Context) {
     private val store = context.settingsFile
-    private val key = stringPreferencesKey("theme")
-    val theme =
-        store.data.map { prefs -> Theme.entries.find { it.name == prefs[key] } ?: Theme.SYSTEM }
+    private val themeKey = stringPreferencesKey("theme")
+    private val dynamicKey = booleanPreferencesKey("dynamic")
+    private val outlineKey = intPreferencesKey("outline")
+    private val cutoutKey = booleanPreferencesKey("autoCutout")
+    val values =
+        store.data.map { prefs ->
+            PreferencesSnapshot(
+                Theme.entries.find { it.name == prefs[themeKey] } ?: Theme.SYSTEM,
+                prefs[dynamicKey] ?: true,
+                prefs[outlineKey] ?: 0,
+                prefs[cutoutKey] ?: false,
+            )
+        }
+    val theme = values.map { it.theme }
 
     suspend fun setTheme(value: Theme) {
-        store.edit { it[key] = value.name }
+        store.edit { it[themeKey] = value.name }
+    }
+
+    suspend fun save(value: PreferencesSnapshot) {
+        require(value.outline in 0..24)
+        store.edit {
+            it[themeKey] = value.theme.name
+            it[dynamicKey] = value.dynamic
+            it[outlineKey] = value.outline
+            it[cutoutKey] = value.autoCutout
+        }
     }
 }

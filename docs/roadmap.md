@@ -57,3 +57,7 @@ The emulator passed 18 tests plus the two restart phases. Editor checks covered 
 ## Milestone 5 verification
 
 The bundled [MagicTouch v1 model](https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite) takes a point prompt. Remove background defaults to the center. Tap a different subject to refine it. Offline brush tests check that restoring pixels retains original transparency. The emulator segmented the bundled flower input. Additional local checks used the [PyTorch dog](https://github.com/pytorch/hub/blob/master/images/dog.jpg) and [scikit-image astronaut and Chelsea cat](https://scikit-image.org/docs/stable/api/skimage.data.html) images. The three photos were excluded from the repository. The person required an off-center prompt. Fine fur and cropped edges may need manual brushing.
+
+## Milestone 6 verification
+
+The Android 15 emulator passed 21 tests and both restart phases. Backup tests exercised a round trip, merging, duplicate handling, replacement and rejection of truncated, damaged and future-version archives. Version 1 is the first backup format. There is no older released format to migrate yet.
