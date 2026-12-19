@@ -9,6 +9,7 @@ import android.util.Size
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.stickler.editor.Edit
 import dev.stickler.library.*
 import dev.stickler.media.*
 import dev.stickler.stickler
@@ -46,6 +47,7 @@ data class Item(
     val result: Output? = null,
     val problem: String? = null,
     val fingerprint: String? = null,
+    val edit: Edit = Edit(),
 )
 
 private fun ByteArray.digest() = MessageDigest.getInstance("SHA-256").digest(this).contentToString()
@@ -148,7 +150,8 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
             items[i] =
                 withContext(Dispatchers.IO) {
                     val output =
-                        if (range == null) photo(getApplication(), uri)
+                        if (items[i].edit != Edit()) items[i].edit.encode(frames(items[i]))
+                        else if (range == null) photo(getApplication(), uri)
                         else video(getApplication(), uri, range.start, range.length)
                     output.validate()
                     val compact =
@@ -214,6 +217,45 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
 
     fun remove(item: Item) {
         items.remove(item)
+        plan()
+    }
+
+    fun frames(item: Item): Frames {
+        val clip = item.selection
+        return if (clip == null) imageFrames(getApplication(), item.uri)
+        else videoFrames(getApplication(), item.uri, clip.start, clip.length)
+    }
+
+    suspend fun apply(item: Item, edit: Edit, output: Output, batch: Boolean) {
+        val edits =
+            withContext(Dispatchers.IO) {
+                items
+                    .filter { it == item || batch && it.result != null }
+                    .map { current ->
+                        val change =
+                            if (current == item) edit
+                            else
+                                current.edit.copy(
+                                    frame = edit.frame,
+                                    outline = edit.outline,
+                                    color = edit.color,
+                                )
+                        val result = if (current == item) output else change.encode(frames(current))
+                        result.validate()
+                        current.copy(
+                            edit = change,
+                            result =
+                                result.copy(
+                                    preview =
+                                        Bitmap.createScaledBitmap(result.preview, 96, 96, true)
+                                ),
+                            fingerprint = result.bytes.digest(),
+                        )
+                    }
+            }
+        edits.forEach { replacement ->
+            items[items.indexOfFirst { it.index == replacement.index }] = replacement
+        }
         plan()
     }
 

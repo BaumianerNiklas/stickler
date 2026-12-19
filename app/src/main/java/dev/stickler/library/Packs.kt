@@ -117,6 +117,23 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
         return get(old.id) ?: next
     }
 
+    @Synchronized
+    fun replaceSticker(sticker: Sticker, output: Output) {
+        val before = all()
+        check(sticker.pack in before && sticker.filename in sticker.pack.personal) {
+            "Pack changed. Reopen this sticker."
+        }
+        require(sticker.pack.animated == (output.frames > 1))
+        output.validate()
+        val key = "${UUID.randomUUID()}.webp"
+        val updated =
+            sticker.pack.copy(
+                personal = sticker.pack.personal.map { if (it == sticker.filename) key else it },
+                cover = if (sticker.pack.cover == sticker.filename) key else sticker.pack.cover,
+            )
+        reconcile(before, before.updated(updated), supplied = mapOf(key to output.bytes))
+    }
+
     // Stage new immutable assets before committing the new memberships together. Old
     // files stay readable until the transaction has committed.
     @Synchronized

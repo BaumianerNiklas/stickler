@@ -49,3 +49,7 @@ For manual reproduction, build with `./gradlew -PisolatedChecks -PfixtureSender 
 ## Milestone 3 verification
 
 Room version 2 records the automatic placement flag, whether the pack is exposed to WhatsApp, and the optional cover. Draft packs stay local. The Android 15 emulator passed 15 tests and both restart phases. Coverage includes rejecting an unconfirmed move, maintaining asset membership after a confirmed move, publishing a draft, changing the cover and order, excluding a pack from automatic placement, and redistribution. WhatsApp installation remains a separate user action.
+
+## Milestone 4 verification
+
+The emulator passed 18 tests plus the two restart phases. Editor checks covered reversal, boomerang order, timing, static extraction, compositing, source preservation, and replacement with the same pack position and icon. A manually shared transparent test image was rotated and saved to a draft through the editor. Animated WebP resizing now uses frame compositing. Variable frame durations are sampled onto a uniform timeline.

@@ -18,7 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.stickler.editor.Editor
 import dev.stickler.library.*
+import dev.stickler.media.webpFrames
 import dev.stickler.settings.Theme
 import dev.stickler.sharing.ShareActivity
 import dev.stickler.whatsapp.installIntent
@@ -293,6 +295,27 @@ class LabActivity : ComponentActivity() {
                     }
             }
         }
+        var editing by remember { mutableStateOf<Sticker?>(null) }
+        editing?.let { s ->
+            Editor(
+                load = { webpFrames(store.file(s.pack.id, s.filename).readBytes()) },
+                existing = true,
+                close = { editing = null },
+            ) { _, output, asNew ->
+                withContext(Dispatchers.IO) {
+                    val updated =
+                        if (asNew) {
+                            val dest =
+                                destinations(packs, mapOf(0 to (output.frames > 1))).single().pack
+                            store.append(dest, listOf(output), false, true)
+                        } else store.replaceSticker(s, output)
+                }
+                notice(
+                    if (asNew) "Saved in your library"
+                    else "Saved. Open the pack to update WhatsApp."
+                )
+            }
+        }
         detail?.let { s ->
             val p = s.pack
             val index = p.personal.indexOf(s.filename)
@@ -302,6 +325,12 @@ class LabActivity : ComponentActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Artwork(s, Modifier.size(200.dp), "Sticker preview")
+                    TextButton({
+                        editing = s
+                        detail = null
+                    }) {
+                        Text("Edit sticker")
+                    }
                     Text(p.name, style = MaterialTheme.typography.titleLarge)
                     Row {
                         TextButton({

@@ -4,11 +4,11 @@ import java.io.ByteArrayOutputStream
 
 // WebP extended container. Each frame replaces the entire transparent canvas.
 // Only accept still frames produced by our own Bitmap encoder.
-private fun ByteArrayOutputStream.little(value: Int, bytes: Int) {
+internal fun ByteArrayOutputStream.little(value: Int, bytes: Int) {
     repeat(bytes) { write(value ushr (8 * it)) }
 }
 
-private fun ByteArrayOutputStream.chunk(name: String, data: ByteArray) {
+internal fun ByteArrayOutputStream.chunk(name: String, data: ByteArray) {
     write(name.toByteArray())
     little(data.size, 4)
     write(data)

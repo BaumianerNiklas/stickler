@@ -46,13 +46,13 @@ private fun compatibleWebP(stream: DataInputStream): Output? {
 }
 
 @Suppress("DEPRECATION")
-private fun gif(stream: DataInputStream): Output {
+private fun gif(stream: DataInputStream): Frames {
     val movie = Movie.decodeStream(stream) ?: error("Cannot decode GIF")
     val duration = movie.duration()
     require(duration in 16..limits.maximumDurationMs) { "Select a GIF up to ten seconds long" }
     val count = (duration / 100).coerceIn(2, 48)
     val scale = 512f / max(movie.width(), movie.height())
-    return loop(
+    return Frames(
         List(count) { index ->
             movie.setTime(duration * index / count)
             Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).also { frame ->
@@ -70,27 +70,46 @@ private fun gif(stream: DataInputStream): Output {
 }
 
 fun photo(context: Context, uri: Uri): Output {
+    DataInputStream(requireNotNull(context.contentResolver.openInputStream(uri)).buffered()).use {
+        stream ->
+        stream.mark(12)
+        if (stream.readInt() == 0x52494646) {
+            stream.reset()
+            compatibleWebP(stream)?.let {
+                return it
+            }
+        }
+    }
+    return imageFrames(context, uri).encode()
+}
+
+fun imageFrames(context: Context, uri: Uri): Frames {
     val resolver = context.contentResolver
     DataInputStream(requireNotNull(resolver.openInputStream(uri)).buffered()).use { stream ->
         stream.mark(12)
         val magic = stream.readInt()
         stream.reset()
         when (magic) {
-            0x52494646 ->
-                compatibleWebP(stream)?.let {
-                    return it
+            0x52494646 -> {
+                val buffer = java.io.ByteArrayOutputStream()
+                val block = ByteArray(8192)
+                while (true) {
+                    val n = stream.read(block)
+                    if (n < 0) break
+                    require(buffer.size() + n <= 32 * 1024 * 1024) { "WebP exceeds 32 MB" }
+                    buffer.write(block, 0, n)
                 }
+                return webpFrames(buffer.toByteArray())
+            }
             0x89504e47.toInt() -> checkPng(stream)
             0x47494638 -> return gif(stream)
         }
     }
     val bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-            require(!info.isAnimated) {
-                "Animated WebP requires compatible dimensions, timing and size"
-            }
+            require(!info.isAnimated) { "Animated format unavailable" }
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / 512))
         }
-    return still(bitmap)
+    return Frames(listOf(fit(bitmap)))
 }

@@ -9,7 +9,7 @@ import kotlin.math.*
 
 data class Output(val bytes: ByteArray, val preview: Bitmap, val frames: Int, val durationMs: Int)
 
-private fun fit(image: Bitmap): Bitmap {
+internal fun fit(image: Bitmap): Bitmap {
     val result = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
     val scale = 512f / max(image.width, image.height)
     val x = (512 - image.width * scale) / 2
@@ -55,7 +55,10 @@ fun loop(images: List<Bitmap>, ms: Int): Output {
     error("Over 500 KB. Try a shorter selection.")
 }
 
-fun video(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Output {
+fun video(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Output =
+    videoFrames(context, uri, startMs, lengthMs).encode()
+
+fun videoFrames(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Frames {
     require(startMs >= 0 && lengthMs in 100..10000)
     val reader = MediaMetadataRetriever()
     try {
@@ -76,7 +79,7 @@ fun video(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Output {
                     ) ?: error("Cannot decode frame at ${timeUs / 1000} ms")
                 fit(frame).also { frame.recycle() }
             }
-        return loop(images, ms)
+        return Frames(images, ms)
     } finally {
         reader.release()
     }

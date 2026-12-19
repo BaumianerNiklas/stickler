@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.stickler.editor.Editor
 import dev.stickler.library.Destination
 import dev.stickler.settings.Theme
 import dev.stickler.stickler
@@ -45,6 +46,17 @@ class ShareActivity : ComponentActivity() {
 
     @Composable
     private fun ShareSheet(state: ShareSession, dark: Boolean) {
+        var editing by remember { mutableStateOf<Item?>(null) }
+        editing?.let { item ->
+            Editor(
+                load = { state.frames(item) },
+                initial = item.edit,
+                batch = state.items.size > 1,
+                close = { editing = null },
+            ) { edit, output, batch ->
+                state.apply(item, edit, output, batch)
+            }
+        }
         var warning by remember { mutableStateOf<Destination?>(null) }
         var previewDark by rememberSaveable { mutableStateOf(dark) }
         var launched by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +154,8 @@ class ShareActivity : ComponentActivity() {
                         Column {
                             Preview(item, previewDark, state.items.size == 1)
                             if (state.duplicate(item)) Text("Already included • no extra copy")
+                            if (editable && item.result != null)
+                                TextButton({ editing = item }) { Text("Edit") }
                             if (item.selection != null && editable)
                                 Trim(item) { state.retry(item, it) }
                             item.problem?.let {

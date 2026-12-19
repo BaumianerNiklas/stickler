@@ -63,7 +63,7 @@ class FoundationTest {
 
     @Test
     fun unsupportedAnimationsDoNotBecomeStills() {
-        for (name in listOf("motion.png", "motion.webp")) {
+        for (name in listOf("motion.png")) {
             val failure = runCatching { fromImage(fixture(name)) }.exceptionOrNull()
             assertTrue(name, failure?.message?.contains("nimated") == true)
         }
