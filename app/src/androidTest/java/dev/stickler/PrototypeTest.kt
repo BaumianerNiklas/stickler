@@ -5,6 +5,8 @@ import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.stickler.library.*
+import dev.stickler.media.validate
 import dev.stickler.media.video
 import java.io.File
 import org.junit.Assert.*
@@ -13,7 +15,7 @@ import org.junit.Test
 class PrototypeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private val packs = Packs(context)
+    private val packs = context.stickler.packs
     private val resolver = context.contentResolver
 
     private fun uri(path: String) = Uri.parse("content://${packs.authority}/$path")
@@ -156,7 +158,7 @@ class PrototypeTest {
                 assertEquals(output.frames, frames)
                 assertEquals(output.durationMs, duration)
                 assertTrue(duration in 100..3000)
-                File(context.cacheDir, "$name.webp").writeBytes(data)
+                output.validate()
             } finally {
                 file.delete()
             }

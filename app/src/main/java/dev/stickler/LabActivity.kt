@@ -8,6 +8,7 @@ import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -15,20 +16,29 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.stickler.library.*
 import dev.stickler.media.*
+import dev.stickler.settings.Theme
 import kotlinx.coroutines.*
 
 class LabActivity : ComponentActivity() {
-    private val store by lazy { Packs(applicationContext) }
+    private val store by lazy { stickler.packs }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Surface { Lab() } } }
+        setContent {
+            val theme by stickler.settings.theme.collectAsState(Theme.SYSTEM)
+            val dark = theme == Theme.DARK || (theme == Theme.SYSTEM && isSystemInDarkTheme())
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+                Surface { Lab(theme) }
+            }
+        }
     }
 
     @Composable
-    private fun Lab() {
-        var packs by remember { mutableStateOf(store.all()) }
+    private fun Lab(theme: Theme) {
+        val library by store.changes.collectAsState(initial = null)
+        val packs = library ?: return LinearProgressIndicator()
         var status by remember { mutableStateOf("Local packs • installation requires WhatsApp") }
         var busy by remember { mutableStateOf(false) }
         var start by remember { mutableStateOf("0") }
@@ -44,7 +54,6 @@ class LabActivity : ComponentActivity() {
                 } catch (e: Exception) {
                     status = e.message ?: e.javaClass.simpleName
                 } finally {
-                    packs = store.all()
                     busy = false
                 }
             }
@@ -52,31 +61,45 @@ class LabActivity : ComponentActivity() {
         fun confirm(message: String, action: () -> Unit) {
             pending = message to action
         }
-        fun add(motion: Boolean, convert: () -> Output) {
-            val id = if (motion) "motion" else "still"
-            val first = packs.none { it.id == id }
-            val save = {
-                runJob {
-                    val result = convert()
-                    store.edit(id, result, consent = first)
-                    "Saved locally • ${result.bytes.size} bytes • ${result.frames} frames • ${result.durationMs} ms"
+        fun add(convert: () -> Output) {
+            if (busy) return
+            busy = true
+            scope.launch {
+                val result =
+                    try {
+                        withContext(Dispatchers.IO) { convert() }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        status = e.message ?: "Unable to decode media"
+                        return@launch
+                    } finally {
+                        busy = false
+                    }
+                val id = if (result.frames > 1) "motion" else "still"
+                val first = packs.none { it.id == id }
+                val save = {
+                    runJob {
+                        store.edit(id, result, consent = first)
+                        "Saved locally • ${result.bytes.size} bytes • ${result.frames} frames • ${result.durationMs} ms"
+                    }
                 }
+                if (first)
+                    confirm(
+                        "WhatsApp requires 3 stickers. Add 2 temporary stickers until you add more?",
+                        save,
+                    )
+                else save()
             }
-            if (first)
-                confirm(
-                    "WhatsApp requires 3 stickers. Add 2 temporary stickers until you add more?",
-                    save,
-                )
-            else save()
         }
         val pick =
             rememberLauncherForActivityResult(GetContent()) { uri ->
-                if (uri != null) add(false) { photo(applicationContext, uri) }
+                if (uri != null) add { photo(applicationContext, uri) }
             }
         val clip =
             rememberLauncherForActivityResult(GetContent()) { uri ->
                 if (uri != null)
-                    add(true) { video(applicationContext, uri, start.toLong(), length.toInt()) }
+                    add { video(applicationContext, uri, start.toLong(), length.toInt()) }
             }
         val install =
             rememberLauncherForActivityResult(StartActivityForResult()) {
@@ -106,10 +129,25 @@ class LabActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Stickler Lab", style = MaterialTheme.typography.headlineLarge)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        "Stickler Lab",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
+                    TextButton({
+                        scope.launch {
+                            stickler.settings.setTheme(
+                                Theme.entries[(theme.ordinal + 1) % Theme.entries.size]
+                            )
+                        }
+                    }) {
+                        Text("Theme · " + theme.name.lowercase())
+                    }
+                }
                 Text(if (busy) "Working…" else status)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ pick.launch("image/*") }, enabled = !busy) { Text("Photo") }
+                    Button({ pick.launch("image/*") }, enabled = !busy) { Text("Image") }
                     Button({ clip.launch("video/*") }, enabled = !busy) { Text("Video") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,7 +171,7 @@ class LabActivity : ComponentActivity() {
                                 .find { it.animated == motion && !it.id.startsWith("test") }
                                 ?.personal
                                 ?.size ?: 0) + 1
-                        TextButton({ add(motion) { sample(number, motion) } }, enabled = !busy) {
+                        TextButton({ add { sample(number, motion) } }, enabled = !busy) {
                             Text(if (motion) "+ Loop" else "+ Still")
                         }
                     }
@@ -228,7 +266,9 @@ class LabActivity : ComponentActivity() {
                             }
                             TextButton(
                                 {
-                                    confirm("Delete ${pack.name} and its local stickers?") {
+                                    confirm(
+                                        "Delete ${pack.name} locally? Remove it in WhatsApp first if you also want it gone there."
+                                    ) {
                                         runJob {
                                             store.edit(pack.id, removeAll = true)
                                             "Deleted locally"

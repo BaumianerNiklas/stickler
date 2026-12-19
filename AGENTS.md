@@ -13,4 +13,4 @@ Read the [product brief](docs/product.md), [glossary](GLOSSARY.md), [architectur
 
 ## Current milestone
 
-Start with the [prototype plan](docs/prototype.md). Keep reusable components in the app and isolate the disposable test UI. Pause after milestone 0 for review before starting milestone 1. Leave publishing out of scope.
+Milestone 0 was reviewed and the [foundation](docs/foundation-results.md) is in place. Keep the disposable Lab screen separate from reusable components. Use `scripts/check-device.sh` for isolated device verification. Leave publishing out of scope.

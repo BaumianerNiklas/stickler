@@ -1,4 +1,5 @@
 plugins {
+    id("com.google.devtools.ksp") version "2.3.6"
     id("com.android.application") version "9.2.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.3.21"
 }
@@ -8,6 +9,7 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "dev.stickler.prototype"
+        if (providers.gradleProperty("isolatedChecks").isPresent) applicationIdSuffix = ".checks"
         minSdk = 29
         targetSdk = 37
         versionCode = 1
@@ -17,7 +19,12 @@ android {
     buildFeatures { compose = true }
 }
 
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
+    implementation("androidx.room:room-runtime:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3:1.4.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

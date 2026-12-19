@@ -15,6 +15,8 @@ The first usable version is milestone 2. A person shares an image, GIF or video 
 | 6 · Data ownership | Implement portable backups, merge and replace, WebP export and storage controls. | Round-trip a library, restore older manifests and verify an invalid archive leaves existing data intact. |
 | 7 · Polish | Finish the mascot artwork, accessibility, motion, performance and error handling. | Check large text, screen reader controls, reduced motion, both themes, cancellation and low storage. Repeat the core flow on a real device. |
 
+See the [foundation results](foundation-results.md) for milestone 1 verification and remaining codec gaps.
+
 ## Test strategy
 
 Maintain a small reproducible set of real media with documented origins and expected properties. Cover transparent images, portrait videos, memes with small text, large GIFs, extreme aspect ratios, corrupt files and high-motion clips. Include a compatible WebP to check pass-through behavior.

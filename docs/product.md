@@ -33,7 +33,7 @@ Each Stickler pack corresponds to one WhatsApp pack. Each sticker belongs to one
 
 WhatsApp requires 3–30 stickers of the same kind per pack. Before adding an undersized pack, explain the minimum in a small dialog and offer to fill the gap with one or two original mascot stickers of the matching kind. Only add them with consent. Replace them automatically as personal stickers arrive.
 
-Request updates to installed packs after changes. Test refresh timing and dummy sticker acceptance on real devices before promising immediate availability.
+Request updates to installed packs after changes. Offer an explicit WhatsApp update action. Temporary stickers worked on the [test phone](prototype-results.md), but automatic refresh timing remains unverified.
 
 ### WhatsApp constraints
 
@@ -51,7 +51,7 @@ Allow incomplete packs locally. Only offer dummy stickers when exporting or when
 
 Users can rename automatic packs, reorder or remove stickers, change icons and turn off automatic additions per pack. Renaming preserves the automatic placement setting. Default the icon to the first personal sticker and allow choosing another sticker from the pack. Use a still frame for animated stickers.
 
-When deleting a pack, offer to move its personal stickers into compatible automatic packs, delete the pack and its contents, or cancel. Verify how removal affects installed packs in WhatsApp.
+When deleting a pack, offer to move its personal stickers into compatible automatic packs, delete the pack and its contents, or cancel. Explain that deleting a pack locally can leave it installed in WhatsApp. Offer the WhatsApp removal dialog while the pack is still available.
 
 ## Media conversion
 

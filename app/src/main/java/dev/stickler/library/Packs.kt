@@ -1,4 +1,4 @@
-package dev.stickler
+package dev.stickler.library
 
 import android.content.Context
 import android.graphics.*
@@ -6,14 +6,15 @@ import android.net.Uri
 import dev.stickler.media.*
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.*
 
-data class Pack(val id: String, val version: Long, val personal: List<String>) {
-    val animated
-        get() = id == "motion"
-
-    val name
-        get() = "Stickler • $id"
-
+data class Pack(
+    val id: String,
+    val version: Long,
+    val personal: List<String>,
+    val animated: Boolean = id == "motion",
+    val name: String = "Stickler • $id",
+) {
     val missing
         get() = (3 - personal.size).coerceAtLeast(0)
 
@@ -41,29 +42,34 @@ fun sample(number: Int, animated: Boolean): Output {
     return if (animated) loop(listOf(badge(-32f), badge(32f)), 800) else still(badge(0f))
 }
 
-class Packs(private val app: Context) {
-    private val prefs = app.getSharedPreferences("lab", Context.MODE_PRIVATE)
+internal fun validLabId(id: String) =
+    id in listOf("still", "motion") || id.matches(Regex("test([1-9]|10|11)"))
+
+class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
+    private val db by database
     val authority = app.packageName + ".stickers"
 
     fun file(id: String, name: String) = File(File(app.filesDir, id), name)
 
-    fun all() =
-        prefs.all
-            .map { (id, value) ->
-                val fields = (value as String).split(',')
-                Pack(id, fields.first().toLong(), fields.drop(1))
-            }
-            .sortedBy { it.id }
+    fun all() = db.library().read().map { it.snapshot() }
 
-    // Only the lab screen writes. Publish metadata after all referenced files exist.
+    fun get(id: String) = db.library().find(id)?.snapshot()
+
+    val changes =
+        flow { emitAll(db.library().observe()) }
+            .map { rows -> rows.map { it.snapshot() } }
+            .flowOn(kotlinx.coroutines.Dispatchers.IO)
+
+    // One writer per application. Only complete files become visible to the provider.
+    @Synchronized
     fun edit(
         id: String,
         add: Output? = null,
         removeAll: Boolean = false,
         consent: Boolean = false,
     ) {
-        require(id in listOf("still", "motion") || id.matches(Regex("test([1-9]|10|11)")))
-        val old = all().find { it.id == id } ?: Pack(id, 0, emptyList())
+        require(validLabId(id))
+        val old = get(id) ?: Pack(id, 0, emptyList())
         val key = UUID.randomUUID().toString()
         val names =
             when {
@@ -71,31 +77,53 @@ class Packs(private val app: Context) {
                 add != null -> old.personal + "$key.webp"
                 else -> old.personal.dropLast(1)
             }
-        val next = Pack(id, maxOf(System.currentTimeMillis(), old.version + 1), names)
+        val next =
+            old.copy(version = maxOf(System.currentTimeMillis(), old.version + 1), personal = names)
         require(names.size <= 30)
         val previousFillers = if (old.personal.isEmpty()) 0 else old.missing
         require(names.isEmpty() || next.missing <= previousFillers || consent)
-        val edit = prefs.edit()
-        if (names.isEmpty()) edit.remove(id)
-        else {
-            file(id, "").mkdirs()
-            if (add != null) {
-                require((add.frames > 1) == next.animated)
-                file(id, "$key.webp").writeBytes(add.bytes)
-                file(id, "$key.png").outputStream().use {
+        val created = mutableListOf<File>()
+        fun publish(name: String, bytes: ByteArray) {
+            val target = file(id, name)
+            val temp = File.createTempFile("pending", ".tmp", target.parentFile)
+            try {
+                temp.outputStream().use {
+                    it.write(bytes)
+                    it.fd.sync()
+                }
+                check(temp.renameTo(target))
+                created.add(target)
+            } finally {
+                temp.delete()
+            }
+        }
+        try {
+            if (names.isNotEmpty()) {
+                file(id, "").mkdirs()
+                if (add != null) {
+                    require((add.frames > 1) == next.animated)
+                    add.validate()
+                    publish("$key.webp", add.bytes)
+                    val icon = java.io.ByteArrayOutputStream()
                     check(
                         Bitmap.createScaledBitmap(add.preview, 96, 96, true)
-                            .compress(Bitmap.CompressFormat.PNG, 100, it)
+                            .compress(Bitmap.CompressFormat.PNG, 100, icon)
                     )
+                    publish("$key.png", icon.toByteArray())
+                }
+                repeat(next.missing) {
+                    val name = "temporary$it.webp"
+                    if (!file(id, name).exists())
+                        publish(name, sample(-1 - it, next.animated).bytes)
                 }
             }
-            repeat(next.missing) {
-                val temp = file(id, "temporary$it.webp")
-                if (!temp.exists()) temp.writeBytes(sample(-1 - it, next.animated).bytes)
-            }
-            edit.putString(id, (listOf(next.version.toString()) + names).joinToString(","))
+            db.library().replace(next)
+        } catch (failure: Exception) {
+            created.forEach { it.delete() }
+            throw failure
         }
-        check(edit.commit())
+        for (i in 0..1) if (names.isEmpty() || i >= next.missing)
+            file(id, "temporary$i.webp").delete()
         (old.personal - names.toSet()).forEach {
             file(id, it).delete()
             file(id, it.removeSuffix(".webp") + ".png").delete()

@@ -1,16 +1,18 @@
-package dev.stickler
+package dev.stickler.whatsapp
 
 import android.content.*
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import dev.stickler.library.Packs
+import dev.stickler.stickler
 import java.io.FileNotFoundException
 
 class PackProvider : ContentProvider() {
     private lateinit var packs: Packs
 
     override fun onCreate(): Boolean {
-        packs = Packs(requireNotNull(context))
+        packs = requireNotNull(context).stickler.packs
         return true
     }
 
@@ -22,7 +24,8 @@ class PackProvider : ContentProvider() {
         sortOrder: String?,
     ): MatrixCursor {
         val path = uri.pathSegments
-        val rows = packs.all().filter { path.size == 1 || it.id == path[1] }
+        val rows =
+            if (path.size == 1) packs.all() else listOfNotNull(path.getOrNull(1)?.let(packs::get))
         val cursor =
             when {
                 path.size in 1..2 && path[0] == "metadata" ->
@@ -84,7 +87,7 @@ class PackProvider : ContentProvider() {
         val path = uri.pathSegments
         if (mode != "r" || path.size != 3 || path[0] != "stickers_asset")
             throw FileNotFoundException()
-        val pack = packs.all().find { it.id == path[1] } ?: throw FileNotFoundException()
+        val pack = packs.get(path[1]) ?: throw FileNotFoundException()
         if (path[2] != pack.icon && path[2] !in pack.assets) throw FileNotFoundException()
         return ParcelFileDescriptor.open(
             packs.file(pack.id, path[2]),

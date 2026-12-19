@@ -27,7 +27,7 @@ Omit the INTERNET permission from the merged manifest. Avoid Google Play service
 
 ## Media stack
 
-Start with ImageDecoder for still images, Media3 and MediaCodec for video, Android graphics for transformations and libwebp via JNI for still and animated WebP encoding. Test animated inputs for frame and timing preservation. Track decoder gaps by format, codec and device.
+The [foundation build](foundation-results.md) uses ImageDecoder, Movie, MediaMetadataRetriever, Android graphics and a Kotlin WebP animation writer. It preserves compatible WebP inputs. It checks container lengths, dimensions, byte limits, animation type and frame timing before publishing outputs. The planned Media3 and native libwebp pipeline remains a candidate for improving memory use, timing and codec coverage. Benchmark it against the current fixtures before switching.
 
 Prefer broad compatibility. Measure per-device download size against a soft 40 MB target, including native libraries and the bundled model.
 

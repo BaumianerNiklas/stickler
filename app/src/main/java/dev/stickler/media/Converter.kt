@@ -29,20 +29,9 @@ fun still(bitmap: Bitmap): Output {
     val image = fit(bitmap)
     for (q in listOf(94, 80, 65, 45, 25, 10, 1)) {
         val bytes = image.webp(q)
-        if (bytes.size <= 100_000) return Output(bytes, image, 1, 0)
+        if (bytes.size <= limits.stillBytes) return Output(bytes, image, 1, 0)
     }
     error("Image exceeds 100 KB")
-}
-
-fun photo(context: Context, uri: Uri): Output {
-    val source = ImageDecoder.createSource(context.contentResolver, uri)
-    return still(
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            require(!info.isAnimated) { "Use a still photo or a video for this test" }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / 512))
-        }
-    )
 }
 
 fun loop(images: List<Bitmap>, ms: Int): Output {
@@ -54,12 +43,13 @@ fun loop(images: List<Bitmap>, ms: Int): Output {
         for (frame in selected) {
             val bytes = frame.webp(quality)
             size += bytes.size
-            if (size > 500_000) break
+            if (size > limits.animationBytes) break
             frames.add(bytes)
         }
         if (frames.size == selected.size) {
             val result = animation(frames, ms)
-            if (result.size <= 500_000) return Output(result, images.first(), frames.size, ms)
+            if (result.size <= limits.animationBytes)
+                return Output(result, images.first(), frames.size, ms)
         }
     }
     error("Over 500 KB. Try a shorter selection.")
@@ -73,7 +63,7 @@ fun video(context: Context, uri: Uri, startMs: Long, lengthMs: Int): Output {
         val total = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
         require(startMs <= total - 100) { "Start outside clip" }
         val ms = min(lengthMs.toLong(), total - startMs).toInt()
-        val count = (ms * 12 / 1000).coerceIn(2, 60)
+        val count = (ms * 10 / 1000).coerceIn(2, 48)
         val images =
             List(count) { i ->
                 val timeUs = startMs * 1000 + i * ms * 1000L / count

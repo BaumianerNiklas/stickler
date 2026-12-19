@@ -1,8 +1,22 @@
 # Milestone 0 review
 
-Tested on 2026-12-19 with the Lab ARM64 AOSP emulator running Android 15 (API 35), using a debug build targeting API 37. No physical phone was connected. WhatsApp was absent, so its version, pack acceptance and refresh behavior are unknown.
+## Physical device · 2026-12-19
 
-## Findings
+Samsung SM-S931B, Android 17 (API 37), WhatsApp 2.27.1.13, Stickler Lab debug build targeting API 37. All four instrumentation tests passed. Additional device checks used the actual WhatsApp pack dialog and its installation status provider. No stickers were sent.
+
+| Check | Observation |
+| --- | --- |
+| First sticker | Passed for still and animated packs. Cancelling left the pack uncreated. On retry WhatsApp accepted one numbered sample and two temporary stickers of the same kind. |
+| Update | The WhatsApp dialog showed 1, 2, T1 then 1, 2, 3 and then four stickers. Each change offered **Update** on the existing pack. Explicit updates worked. The chat tray was not inspected independently, so automatic refresh and its latency remain unknown. |
+| Removal | The fourth sticker disappeared from the preview. Cancelling removal of the third preserved all three. Confirming replaced it with T1. After deleting the entire local pack, WhatsApp still reported it installed immediately and five seconds later. The same ID was restored for cleanup. Explicit removal in WhatsApp worked. |
+| Pack count | With ten packs exposed WhatsApp previewed test8. With eleven exposed it accepted test9, the eleventh pack. The previously installed motion pack could still be updated. Only three packs were installed at once. This does not establish a simultaneous installation limit. |
+| Video | Landscape took 3,166 ms and portrait took 2,820 ms. Byte counts, frame counts and durations matched the emulator below. WhatsApp rendered both in the animated pack preview and accepted the update. Playback in a conversation remains untested. |
+
+WhatsApp also returned a non-success activity result after successful removal. Stickler Lab now uses neutral wording in that case. The installation status provider confirmed that all eleven generated pack IDs were uninstalled before local cleanup. The lab remains installed with an empty library.
+
+## Emulator baseline
+
+Lab ARM64 AOSP emulator running Android 15 (API 35), without WhatsApp. The following table records the initial local checks before the phone run.
 
 | Check | Local result | Still to verify in WhatsApp |
 | --- | --- | --- |
@@ -32,6 +46,6 @@ ffmpeg -i "$SOURCE" -vf 'transpose=1,scale=-2:480,setpts=0.5*PTS' -an -crf 24 fa
 
 ## Decisions for review
 
-Keep the product promises about automatic refresh and rollover beyond ten packs provisional. Run the [device checks](prototype.md) with WhatsApp before relying on them. Test additional fast-motion footage and a physical phone before choosing the production encoder.
+Keep the product promises about automatic refresh and rollover beyond ten packs provisional. Offer an explicit update path and explain that local deletion may leave the pack in WhatsApp. Verify chat-tray behavior and benchmark additional fast-motion footage before choosing the production encoder.
 
 The lab uses MediaMetadataRetriever, Android's WebP encoder and a Kotlin WebP animation writer to test feasibility without a native toolchain. It samples up to 60 frames into memory and retries compression. This can consume about 60 MiB for frame pixels alone. Compare sequential decoding and native encoding against this baseline before adopting the pipeline. The disposable screen uses numbered badges and a simple private file index. It does not implement the final mascot, library, editor or share sheet.
