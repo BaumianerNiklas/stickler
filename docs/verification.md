@@ -63,7 +63,7 @@ WhatsApp returned a non-success activity result after successful removal. Check 
 
 On the same phone, WhatsApp accepted a trimmed video from a mixed share after consent to two temporary stickers. Cancelling the temporary sticker prompt saved nothing.
 
-On 2026-12-19, Samsung SM-S931B, Android 17 (API 37), WhatsApp 2.27.1.13, Stickler 0.1-prototype debug from commit 84ca9e7.
+On 2026-12-19, Samsung SM-S931B, Android 17 (API 37), WhatsApp 2.27.1.13, Stickler 0.1-prototype debug from commit f9722c1.
 
 The isolated test sender shared a GIF. After consent to two temporary stickers, WhatsApp offered to add Stickler Animated. The previous pack was no longer installed. After addition, sharing the flower video replaced one mascot. WhatsApp offered Update. After confirming, reopening the pack showed Remove without a pending update. After explicit removal and confirmation, reopening showed Add to your stickers again. No messages were sent.
 
@@ -86,7 +86,7 @@ The isolated test imported a three-sticker legacy pack, added a GIF to a second 
 
 Later builds added frame compositing for APNG and resized animated WebP. Platform codecs vary. Uniform sampling can smooth variable delays, and animated images over ten seconds require external trimming.
 
-At commit `84ca9e7`, all 27 isolated tests and both restart phases passed. Single debug conversions took 2,956 ms for the three-second flower clip and 2,362 ms for the 2,569 ms portrait clip. See the [roadmap](roadmap.md) for benchmark goals.
+At commit `f9722c1`, all 27 isolated tests and both restart phases passed. Single debug conversions took 2,956 ms for the three-second flower clip and 2,362 ms for the 2,569 ms portrait clip. See the [roadmap](roadmap.md) for benchmark goals.
 
 ### Emulator
 
