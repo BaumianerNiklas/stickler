@@ -24,45 +24,66 @@ My typical workflow is like this:
 
 everything above the slop line is human written, everything that follows now comes from the agents.
 
-# Stickler
+## Install on Android
 
-Turn a photo, GIF or video into a WhatsApp sticker on Android 10 or later. Conversion, editing and background removal run offline. No ads, accounts, catalog, tracking or pack sharing.
+Stickler runs on **Android 10 or later**. You can make and save stickers offline. You'll need WhatsApp to use them in a chat.
 
-## Make a sticker
+1. Open [GitHub Releases](https://github.com/BaumianerNiklas/stickler/releases). Betas are marked **Pre-release**.
+2. Under **Assets**, download `stickler-<version>.apk`.
+3. Open the APK. If Android asks, allow your browser or file manager to install apps from this source, then tap **Install**.
 
-1. Share media to **Stickler** from another app, or open Stickler and choose files. Look under **More** if your phone shows only a few share targets.
-2. Check the compressed preview. Editing and changing the destination are optional. Videos over ten seconds start with a visible three-second selection.
-3. Tap **Add to WhatsApp** for each destination. If you have fewer than three stickers, you can approve temporary mascots or cancel. Personal stickers replace mascots automatically. Use **Save in Stickler only** to start a local draft.
+**To update**, install the newer APK over the existing app. Uninstalling first deletes your local library.
 
-Stickler separates still and animated packs, filling each to 30. Tap a sticker to edit, move, export or delete it. Long-press for bulk actions. Tap a pack to manage it or request a WhatsApp update. WhatsApp can retain a pack after local deletion. Remove it there first.
+**Using [Obtainium](https://wiki.obtainium.imranr.dev/sources/)?** In **Add App**, paste `https://github.com/BaumianerNiklas/stickler` and enable pre-releases to receive betas.
 
-**Settings** includes appearance, import defaults, storage and ZIP backups. A backup contains finished WebP files, pack information and preferences. Anyone with the ZIP can view the stickers. Merge skips exact duplicates. Replacement requires confirmation. Keep original media if you may want to undo a crop or restore erased areas later.
+## Make your first sticker
+
+1. Share a photo, GIF or video to **Stickler**, or open Stickler and choose files. If Stickler is missing from the share sheet, look under **More**.
+2. Check the preview. Tap **Edit** if you want to crop, add text, remove a photo's background or trim an animation. For videos longer than ten seconds, Stickler starts with a three-second selection you can adjust.
+3. Tap **Add to WhatsApp** and confirm in WhatsApp. To keep a draft instead, choose **Save in Stickler only**.
+
+### Why are there extra stickers?
+
+WhatsApp requires at least three stickers per pack. If you start with one sticker, Stickler asks before adding two temporary mascots. Your next two stickers of the same kind replace them one at a time. You can decline and save a draft until you have three of your own.
+
+Still and animated stickers go into separate packs. Each holds up to 30 stickers. If you import both kinds together, WhatsApp asks you to approve each pack separately.
+
+### Managing packs
+
+Tap a sticker to edit, move, export or delete it. Long-press to select several. If a change hasn't appeared in WhatsApp, select the pack in Stickler, tap **WhatsApp** and choose **Update** if prompted. To delete a pack from both apps, remove it in WhatsApp first. Deleting it in Stickler can leave it installed in WhatsApp.
+
+Video support depends on your phone's codecs. If a long GIF won't import, try shortening it to ten seconds or less first.
+
+## Privacy and backups
+
+Stickler has no Internet permission, accounts, ads or tracking. Conversion and background removal run on your phone. Stickler keeps the finished stickers and leaves your original files untouched. Keep the originals if you might want to undo a crop or restore an erased background later.
+
+Before switching phones or uninstalling, use **Settings → Save backup**. The ZIP contains finished WebP stickers, pack information and preferences. Anyone with the ZIP can view your stickers, so keep it somewhere private.
+
+Use **Settings → Restore backup** to merge a backup into your library. Merging skips exact duplicates. Replacing the whole library requires confirmation.
 
 ## Build and test
 
-Use JDK 21, Android SDK platform 37 and build tools 36.0.0. Set ANDROID_HOME or configure sdk.dir in local.properties.
-
-Release (`me.baumian.stickler`) and debug (`me.baumian.stickler.debug`) builds install separately alongside the old prototype (`dev.stickler.prototype`). Export a backup from the prototype and restore it in Stickler before uninstalling the prototype.
+Use JDK 21, Android SDK platform 37 and build tools 36.0.0. Set `ANDROID_HOME` or configure `sdk.dir` in `local.properties`.
 
 ```sh
 ./gradlew assembleDebug lintDebug
 ./gradlew installDebug
 ```
 
-With adb on PATH, select one test target with ANDROID_SERIAL. Use a disposable unlocked emulator for UI checks. The test script uses a separate application ID, refuses an existing test install, runs restart and cache-clear checks and removes its test packages on exit. The optional sender shares only bundled fixtures. The UI test cancels before WhatsApp opens.
+The debug build (`me.baumian.stickler.debug`) installs alongside the release (`me.baumian.stickler`).
+
+For the device suite, put `adb` on your `PATH` and select a disposable, unlocked emulator with `ANDROID_SERIAL`. The script installs isolated test packages, runs restart and cache-clear checks, then removes the packages. The UI tests use bundled media and stop before WhatsApp opens.
 
 ```sh
 scripts/check-device.sh --ui
-# Omit --ui for checks without a foreground sender.
 ./gradlew assembleDebug
 ```
 
-Rebuild after testing because the isolated build uses the same APK output directory.
+Omit `--ui` to skip the fixture sender. Rebuild afterward because the isolated build uses the same APK output directory.
 
-See the [release guide](docs/releasing.md) for versioning, signing, building and verifying release artifacts.
+See the [verification guide](docs/verification.md) for device checks and WhatsApp observations, the [release guide](docs/releasing.md) for signing and publication, and the [roadmap](docs/roadmap.md) for open work.
 
-## Status
-
-See [verification and WhatsApp observations](docs/verification.md), [open work](docs/roadmap.md) and [the product brief](docs/product.md). Codec support depends on the device. Long animated images may need shortening before import. Signal and publishing are deferred.
+## License
 
 Stickler is licensed under [GPL-3.0-or-later](LICENSE). The bundled MagicTouch model has its own [notice](app/src/main/assets/NOTICE.txt) and [Apache 2.0 license](app/src/main/assets/Apache-2.0.txt).
