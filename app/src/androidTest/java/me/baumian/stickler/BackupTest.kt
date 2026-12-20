@@ -21,10 +21,21 @@ class BackupTest {
         check(store.all().isEmpty())
         val oldPrefs = app.settings.values.first()
         try {
-            val prefs = PreferencesSnapshot(Theme.LIGHT, false, 7, true)
-            app.settings.save(prefs)
+            val prefs = PreferencesSnapshot(Theme.LIGHT, false, 7, true, "Studio")
             val one =
                 store.append(Pack("still", 0, emptyList()), List(3) { sample(it, false) }, false)
+            fun metadata(path: String, publisher: String): Long {
+                val uri = android.net.Uri.parse("content://${store.authority}/metadata$path")
+                return app.contentResolver.query(uri, null, null, null, null)!!.use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(publisher, it.getString(it.getColumnIndexOrThrow("sticker_pack_publisher")))
+                    it.getLong(it.getColumnIndexOrThrow("image_data_version"))
+                }
+            }
+            val version = metadata("", oldPrefs.publisher)
+            app.settings.save(prefs)
+            assertTrue(metadata("/${one.id}", prefs.publisher) > version)
+            assertEquals(listOf(one), store.all())
             val two = customPack("Waves 👋", true)
             store.reconcile(
                 listOf(one),

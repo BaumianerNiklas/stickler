@@ -37,6 +37,7 @@ class Backup(private val app: Stickler) {
                     "settings",
                     JSONObject()
                         .put("theme", prefs.theme.name)
+                        .put("publisher", prefs.publisher)
                         .put("dynamic", prefs.dynamic)
                         .put("outline", prefs.outline)
                         .put("autoCutout", prefs.autoCutout),
@@ -113,6 +114,7 @@ class Backup(private val app: Stickler) {
                         prefs.getBoolean("dynamic"),
                         prefs.getInt("outline"),
                         prefs.getBoolean("autoCutout"),
+                        prefs.optString("publisher", DEFAULT_PUBLISHER),
                     )
                 require(settings.outline in 0..24)
                 val before = store.all()

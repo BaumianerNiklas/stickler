@@ -146,6 +146,30 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                             )
                         }
                     HorizontalDivider()
+                    Text("WhatsApp", style = MaterialTheme.typography.titleMedium)
+                    var publisher by rememberSaveable(values.publisher) {
+                        mutableStateOf(values.publisher)
+                    }
+                    val name = publisher.trim().ifEmpty { DEFAULT_PUBLISHER }
+                    OutlinedTextField(
+                        value = publisher,
+                        onValueChange = { input ->
+                            if (input.length <= MAX_PUBLISHER_LENGTH && input.none { it.isISOControl() })
+                                publisher = input
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Sticker publisher") },
+                        placeholder = { Text(DEFAULT_PUBLISHER) },
+                        supportingText = {
+                            Text("People can see this name beside every pack name. Clear it to use Stickler. Existing packs may need an update in WhatsApp.")
+                        },
+                    )
+                    Button(
+                        onClick = { save(values.copy(publisher = name)) },
+                        enabled = !busy && name != values.publisher,
+                    ) { Text("Save publisher") }
+                    HorizontalDivider()
                     Text("New stickers", style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Remove photo backgrounds", Modifier.weight(1f))

@@ -234,7 +234,13 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
             for (i in 0..1) if (p == null || !p.published || i >= p.missing)
                 file(old.id, "temporary$i.webp").delete()
         }
-        for (pack in changed + removed) {
+        notifyChanges(changed + removed)
+    }
+
+    fun notifyPublisherChanged() = notifyChanges(all().filter { it.published })
+
+    private fun notifyChanges(changes: List<Pack>) {
+        for (pack in changes) {
             for (route in listOf("metadata", "metadata/${pack.id}", "stickers/${pack.id}")) {
                 app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
             }

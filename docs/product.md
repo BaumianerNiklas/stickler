@@ -29,6 +29,8 @@ Omit search, text recognition, emoji associations and a separate favorites list.
 
 ## Pack management
 
+Settings lets people choose one WhatsApp publisher name for all packs (up to 128 characters). Clearing the name and saving restores Stickler. Explain that recipients can see the name and installed packs may need an update.
+
 Each Stickler pack corresponds to one WhatsApp pack. Each sticker belongs to one pack. Users can move stickers between compatible packs. When an exact duplicate is imported, show the existing sticker and offer to move it or create a differently edited version.
 
 WhatsApp requires 3–30 stickers of the same kind per pack. Before adding an undersized pack, explain the minimum in a small dialog and offer to fill the gap with one or two original mascot stickers of the matching kind. Only add them with consent. Replace them automatically as personal stickers arrive.

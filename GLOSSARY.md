@@ -11,6 +11,9 @@ _Avoid_: Upload
 **Sticker**:
 A still or animated image made from **source media** for use in a chat.
 
+**Publisher**:
+The name Stickler supplies to WhatsApp alongside each pack name. It defaults to Stickler and can be changed for all packs in Settings.
+
 **Sticker pack**:
 A group of **stickers** intended for a single WhatsApp pack. Each **sticker** belongs to one pack, which contains either still or animated stickers.
 _Avoid_: Collection, album, bundle

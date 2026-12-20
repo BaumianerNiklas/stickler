@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor
 import me.baumian.stickler.library.Packs
 import me.baumian.stickler.stickler
 import java.io.FileNotFoundException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 class PackProvider : ContentProvider() {
     private lateinit var packs: Packs
@@ -48,11 +50,14 @@ class PackProvider : ContentProvider() {
                             )
                         )
                         .apply {
+                            val (publisher, revision) = runBlocking {
+                                requireNotNull(context).stickler.settings.publisherMetadata.first()
+                            }
                             for (p in rows) addRow(
                                 arrayOf<Any>(
                                     p.id,
                                     p.name,
-                                    "Stickler",
+                                    publisher,
                                     p.icon,
                                     "",
                                     "",
@@ -60,7 +65,7 @@ class PackProvider : ContentProvider() {
                                     "",
                                     "",
                                     "",
-                                    p.version.toString(),
+                                    maxOf(p.version, revision).toString(),
                                     0,
                                     if (p.animated) 1 else 0,
                                 )
