@@ -38,3 +38,23 @@ The check uses JDK 21, the Android SDK build tools and the Android Gradle plugin
 The script removes the previous checksum list before checking. On success it writes `app/build/outputs/SHA256SUMS`. Verify the files again with `(cd app/build/outputs && shasum -a 256 -c SHA256SUMS)`. The paths are relative to that directory.
 
 These checks do not exercise a 16 KB device, upgrades or WhatsApp. Follow the [device verification guide](verification.md) separately.
+
+## Prepare a GitHub release locally
+
+Run [publish-release.sh](../scripts/publish-release.sh) with `--dry-run` to build, sign, verify and stage the GitHub downloads without contacting GitHub or creating a tag. Local edits are allowed for this preview. Gradle may still download dependencies.
+
+```sh
+scripts/publish-release.sh --dry-run
+```
+
+The verifier writes the checked Gradle version to `app/build/outputs/release-version.txt`. For version `0.1.0-beta.1`, the script prepares `build/releases/v0.1.0-beta.1/stickler-0.1.0-beta.1.apk` and `SHA256SUMS`. The checksum lists only the renamed APK so someone who downloads both files can run `shasum -a 256 -c SHA256SUMS` in the download directory. The signed AAB stays local.
+
+After device checks, commit and push the intended version to `main`. Use an authenticated GitHub CLI account with write access to `BaumianerNiklas/stickler`. Run the following from a clean checkout with `origin` pointing to that repository.
+
+```sh
+scripts/publish-release.sh
+```
+
+This rebuilds and verifies the artifacts, checks that HEAD matches the remote main branch, **pushes a visible annotated Git tag** and creates an unpublished GitHub draft with generated notes and both downloads. Versions with a suffix such as `-beta.1` are marked as prereleases. Review the notes, prerelease setting and assets on GitHub before manually publishing.
+
+If draft creation fails after the tag push, retry from the same commit with the same local tag. If a draft already exists, inspect it for missing assets on GitHub. The script refuses to overwrite an existing release or move a tag.

@@ -112,6 +112,7 @@ class VerifyRelease {
             checkLibraries(file);
             sums.append(sha256(Files.newInputStream(file))).append("  ").append(outputs.relativize(file)).append("\n");
         }
+        Files.writeString(outputs.resolve("release-version.txt"), args[3] + "\n");
         Files.writeString(outputs.resolve("SHA256SUMS"), sums);
         System.out.printf("Verified %s %s (%d)%n%s", args[2], args[3], code, sums);
     }
