@@ -11,7 +11,13 @@ scripts/check-device.sh --ui
 
 The second command includes the fixture sender. Rebuild with `./gradlew assembleDebug` afterward for the normal APK. Check both the merged manifest and packaged APK for accidental INTERNET permission.
 
-The checked-in image inputs come from [the image fixture script](../scripts/fixtures.py). [The video fixture script](../scripts/video-fixtures.sh) derives the MOV, MKV and WebM samples from the existing flower clip. No personal media is required.
+The checked-in image inputs come from [the image fixture script](../scripts/fixtures.py). No personal media is required.
+
+### Video fixtures
+
+All five test videos derive from [MDN’s flower clip](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4), which [MDN lists](https://github.com/mdn/interactive-examples/tree/main/live-examples/media/cc0-videos) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Run [`scripts/video-fixtures.sh`](../scripts/video-fixtures.sh) with curl, shasum and FFmpeg on PATH, or set `FFMPEG` to the FFmpeg executable. The script downloads and verifies the source, then overwrites the five fixtures in `app/src/androidTest/assets`. It trims and scales `flower.mp4`, rotates and speeds up the original for `fast.mp4`, and uses the first second of `flower.mp4` for the MOV, MKV and WebM samples. MKV and WebM container metadata can vary between runs.
 
 ### Manual sharing
 
