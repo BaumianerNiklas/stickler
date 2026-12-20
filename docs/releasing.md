@@ -39,22 +39,33 @@ The script removes the previous checksum list before checking. On success it wri
 
 These checks do not exercise a 16 KB device, upgrades or WhatsApp. Follow the [device verification guide](verification.md) separately.
 
-## Prepare a GitHub release locally
+## Prepare and test the GitHub APK
 
-Run [publish-release.sh](../scripts/publish-release.sh) with `--dry-run` to build, sign, verify and stage the GitHub downloads without contacting GitHub or creating a tag. Local edits are allowed for this preview. Gradle may still download dependencies.
+Commit the intended changes first. From a clean checkout, run the following with Python 3 and the signing setup above.
+
+```sh
+scripts/prepare-release.sh
+```
+
+Preparation builds and signs the APK and AAB, runs release verification and prints the APK path to test. It does not push a tag or contact GitHub for a release. For version `0.1.0-beta.1`, the prepared directory is `build/releases/v0.1.0-beta.1/`.
+
+- `stickler-0.1.0-beta.1.apk` is the signed download. Install this file for the [manual device and WhatsApp checks](verification.md).
+- `SHA256SUMS` covers the renamed APK. Run `shasum -a 256 -c SHA256SUMS` inside the directory to verify it.
+- `release.json` records the commit, version and APK digest. This file and the AAB stay local.
+
+Keep the prepared directory and `build/releases/current` together. Starting another preparation invalidates the previous selection. If you prepare again, test the new APK before proceeding. The isolated debug suite remains separate from testing the signed APK.
+
+## Create the GitHub draft
 
 ```sh
 scripts/publish-release.sh --dry-run
-```
-
-The verifier writes the checked Gradle version to `app/build/outputs/release-version.txt`. For version `0.1.0-beta.1`, the script prepares `build/releases/v0.1.0-beta.1/stickler-0.1.0-beta.1.apk` and `SHA256SUMS`. The checksum lists only the renamed APK so someone who downloads both files can run `shasum -a 256 -c SHA256SUMS` in the download directory. The signed AAB stays local.
-
-After device checks, commit and push the intended version to `main`. Use an authenticated GitHub CLI account with write access to `BaumianerNiklas/stickler`. Run the following from a clean checkout with `origin` pointing to that repository.
-
-```sh
 scripts/publish-release.sh
 ```
 
-This rebuilds and verifies the artifacts, checks that HEAD matches the remote main branch, **pushes a visible annotated Git tag** and creates an unpublished GitHub draft with generated notes and both downloads. Versions with a suffix such as `-beta.1` are marked as prereleases. Review the notes, prerelease setting and assets on GitHub before manually publishing.
+Both commands require a clean checkout at the prepared commit. They check the metadata, APK and checksum file locally without Gradle or signing credentials. The dry run stops there. Neither command records or enforces manual test completion.
 
-If draft creation fails after the tag push, retry from the same commit with the same local tag. If a draft already exists, inspect it for missing assets on GitHub. The script refuses to overwrite an existing release or move a tag.
+For the second command, push the tested commit to `main` first and use an authenticated GitHub CLI account with write access to `BaumianerNiklas/stickler`. The script checks `origin` and the remote main branch, **pushes a visible annotated Git tag** and creates an unpublished GitHub draft with generated notes. It uploads only verified copies of the prepared APK and checksum file. Versions with a suffix such as `-beta.1` are marked as prereleases. Review the notes, prerelease setting and assets before manually publishing.
+
+If draft creation fails after the tag push, retry publication with the same prepared files and local tag. If a draft already exists, inspect it for missing assets on GitHub. The script refuses to overwrite an existing release or move a tag.
+
+Run `scripts/test-release.sh` to test the handoff with simulated builds and GitHub uploads in a disposable local repository.

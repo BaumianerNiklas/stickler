@@ -24,41 +24,29 @@ check_checkout() {
     [[ ${remote%%[[:space:]]*} == "$commit" ]] || fail "Synchronize main with origin/main first."
 }
 
-if ! "$dry_run"; then
-    for url in "$(git remote get-url origin)" "$(git remote get-url --push --all origin)"; do
-        case "${url%.git}" in
-            "git@github.com:$repo"|"https://github.com/$repo"|"ssh://git@github.com/$repo") ;;
-            *) fail "Expected origin to point to github.com/$repo." ;;
-        esac
-    done
-    check_checkout
-    gh auth status --hostname github.com >/dev/null
-fi
-
-scripts/build-release.sh
-scripts/check-release.sh
-
-outputs=app/build/outputs
-version=$(cat "$outputs/release-version.txt")
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "Unexpected version: $version"
+changes=$(git status --porcelain --untracked-files=normal)
+[[ -z "$changes" ]] || fail "Commit or stash changes before checking the prepared release."
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+version=$(python3 scripts/release-assets.py stage "$commit" "$dir")
 tag=v$version
-dir=build/releases/$tag
 apk=stickler-$version.apk
-mkdir -p "$dir"
-cp "$outputs/apk/release/app-release.apk" "$dir/$apk"
-# Carry forward the verified digest, changing only the filename for GitHub.
-awk -v apk="$apk" '$2 == "apk/release/app-release.apk" { print $1 "  " apk }' \
-    "$outputs/SHA256SUMS" > "$dir/SHA256SUMS"
-(cd "$dir" && shasum -a 256 -c SHA256SUMS)
-
-args=(--repo "$repo" --draft --verify-tag --title "Stickler $version" --generate-notes)
-if [[ $version == *-* ]]; then args+=(--prerelease); fi
-echo "Prepared $tag at $commit in $dir"
+echo "Verified prepared $tag at $commit."
 if "$dry_run"; then
     echo "Dry run complete. No tag or release created."
     exit 0
 fi
 
+for url in "$(git remote get-url origin)" "$(git remote get-url --push --all origin)"; do
+    case "${url%.git}" in
+        "git@github.com:$repo"|"https://github.com/$repo"|"ssh://git@github.com/$repo") ;;
+        *) fail "Expected origin to point to github.com/$repo." ;;
+    esac
+done
+gh auth status --hostname github.com >/dev/null
+
+args=(--repo "$repo" --draft --verify-tag --title "Stickler $version" --generate-notes)
+if [[ $version == *-* ]]; then args+=(--prerelease); fi
 check_checkout
 releases=$(gh release list --repo "$repo" --limit 1000 --json tagName --jq '.[].tagName')
 if grep -Fxq "$tag" <<<"$releases"; then fail "A release or draft already exists for $tag."; fi
