@@ -286,7 +286,7 @@ fun Editor(
                             }
                             if (tool == "Erase" || tool == "Restore") {
                                 Text("Brush · ${brushWidth.toInt()} px")
-                                Slider(
+                                ControlledSlider(
                                     brushWidth,
                                     { brushWidth = it },
                                     modifier =
@@ -301,7 +301,7 @@ fun Editor(
                         "Frame" -> {
                             val f = edit.frame
                             Text("Pinch to crop and drag to reposition.")
-                            Slider(
+                            ControlledSlider(
                                 f.zoom,
                                 { update(edit.copy(frame = f.copy(zoom = it))) },
                                 modifier = Modifier.semantics { contentDescription = "Zoom" },
@@ -330,7 +330,7 @@ fun Editor(
                         }
                         "Outline" -> {
                             Text("Width · ${edit.outline} px")
-                            Slider(
+                            ControlledSlider(
                                 edit.outline.toFloat(),
                                 { update(edit.copy(outline = it.toInt())) },
                                 modifier =
@@ -394,7 +394,7 @@ fun Editor(
                                     }
                                 }
                                 Text("Text outline")
-                                Slider(
+                                ControlledSlider(
                                     caption.stroke,
                                     { change(caption.copy(stroke = it)) },
                                     modifier =
@@ -434,7 +434,7 @@ fun Editor(
                                 )
                             }
                             Text("Frame ${current+1} of $count")
-                            Slider(
+                            ControlledSlider(
                                 current.toFloat(),
                                 {
                                     playing = false
@@ -446,7 +446,7 @@ fun Editor(
                                 valueRange = 0f..(count - 1).toFloat(),
                             )
                             Text("Trim")
-                            RangeSlider(
+                            ControlledRangeSlider(
                                 edit.start.toFloat()..minOf(count - 1, edit.end).toFloat(),
                                 { range ->
                                     if (range.endInclusive.toInt() > range.start.toInt()) {
@@ -464,7 +464,7 @@ fun Editor(
                                 valueRange = 0f..(count - 1).toFloat(),
                             )
                             Text("Speed · %.2f×".format(edit.speed))
-                            Slider(
+                            ControlledSlider(
                                 edit.speed,
                                 { update(edit.copy(speed = it)) },
                                 modifier = Modifier.semantics { contentDescription = "Speed" },

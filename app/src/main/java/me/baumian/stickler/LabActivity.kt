@@ -379,7 +379,11 @@ class LabActivity : ComponentActivity() {
             val index = p.personal.indexOf(s.filename)
             ModalBottomSheet(
                 onDismissRequest = { detail = null },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                sheetState =
+                    rememberBottomSheetState(
+                        initialValue = SheetValue.Hidden,
+                        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                    ),
             ) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),

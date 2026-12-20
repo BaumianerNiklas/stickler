@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Size
 import androidx.compose.runtime.*
+import androidx.core.graphics.scale
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import me.baumian.stickler.editor.Edit
@@ -182,7 +183,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                     output.validate()
                     val compact =
                         output.copy(
-                            preview = Bitmap.createScaledBitmap(output.preview, 96, 96, true)
+                            preview = output.preview.scale(96, 96)
                         )
                     current.copy(
                         result = compact,
@@ -298,7 +299,7 @@ class ShareSession(app: Application) : AndroidViewModel(app) {
                             result =
                                 result.copy(
                                     preview =
-                                        Bitmap.createScaledBitmap(result.preview, 96, 96, true)
+                                        result.preview.scale(96, 96)
                                 ),
                             fingerprint = result.bytes.digest(),
                         )

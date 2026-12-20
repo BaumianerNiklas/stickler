@@ -1,6 +1,7 @@
 package me.baumian.stickler.media
 
 import android.graphics.*
+import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 
 data class Frames(val images: List<Bitmap>, val ms: Int = 0) {
@@ -43,7 +44,7 @@ fun webpFrames(bytes: ByteArray): Frames {
             listOf(fit(requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))))
         )
     require(w in 1..8192 && h in 1..8192 && w.toLong() * h <= 16_777_216)
-    val canvasImage = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+    val canvasImage = createBitmap(512, 512)
     val canvas = Canvas(canvasImage)
     val scale = 512f / maxOf(w, h)
     canvas.translate((512 - w * scale) / 2, (512 - h * scale) / 2)

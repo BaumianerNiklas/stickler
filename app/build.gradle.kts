@@ -1,14 +1,14 @@
 plugins {
-    id("com.google.devtools.ksp") version "2.3.6"
-    id("com.android.application") version "9.2.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21"
+    id("com.google.devtools.ksp") version "2.3.16"
+    id("com.android.application") version "9.5.3"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
 }
 
 android {
     if (providers.gradleProperty("fixtureSender").isPresent && providers.gradleProperty("isolatedChecks").isPresent) {
         sourceSets["androidTest"].apply {
-            java.srcDir("src/sender/java")
-            kotlin.srcDir("src/sender/kotlin")
+            java.directories.add("src/sender/java")
+            kotlin.directories.add("src/sender/kotlin")
             manifest.srcFile("src/sender/AndroidManifest.xml")
         }
     }
@@ -46,12 +46,28 @@ android {
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
-    implementation("com.google.ai.edge.litert:litert:1.4.0")
-    implementation("androidx.room:room-runtime:2.8.4")
-    ksp("androidx.room:room-compiler:2.8.4")
-    implementation("androidx.datastore:datastore-preferences:1.2.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("com.google.ai.edge.litert:litert:2.5.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.compose.material3:material3:1.5.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+}
+
+// Inspect the signed files on disk without rebuilding them or loading signing credentials.
+val releaseTools = buildscript.configurations.getByName("classpath")
+val sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+tasks.register<Exec>("verifyReleaseArtifacts") {
+    group = "verification"
+    dependsOn("lintRelease")
+    val config = android.defaultConfig
+    val buildTools = sdkDirectory.get().dir("build-tools/${android.buildToolsVersion}")
+    commandLine(
+        "${System.getProperty("java.home")}/bin/java", "-cp", releaseTools.asPath,
+        rootProject.file("scripts/VerifyRelease.java"), buildTools.asFile,
+        layout.buildDirectory.dir("outputs").get().asFile,
+        config.applicationId!!, config.versionName!!, config.versionCode!!
+    )
 }

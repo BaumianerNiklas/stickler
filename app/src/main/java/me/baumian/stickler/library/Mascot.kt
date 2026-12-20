@@ -1,12 +1,13 @@
 package me.baumian.stickler.library
 
 import android.graphics.*
+import androidx.core.graphics.createBitmap
 import me.baumian.stickler.media.*
 
 // The same peeled corner as the launcher icon, with two distinct expressions.
 internal fun mascot(wink: Boolean, animated: Boolean): Output {
     fun pose(lift: Float, blink: Boolean): Bitmap {
-        val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(512, 512)
         val canvas = Canvas(bitmap)
         canvas.translate(256f, 256f - lift)
         canvas.rotate(if (wink) 9f - lift / 3 else -9f + lift / 3)

@@ -59,7 +59,7 @@ scripts/check-device.sh --ui
 
 Rebuild after testing because the isolated build uses the same APK output directory.
 
-See the [release guide](docs/releasing.md) for versioning, signing and building release artifacts.
+See the [release guide](docs/releasing.md) for versioning, signing, building and verifying release artifacts.
 
 ## Status
 

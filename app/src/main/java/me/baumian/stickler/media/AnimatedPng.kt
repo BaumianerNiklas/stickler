@@ -1,6 +1,7 @@
 package me.baumian.stickler.media
 
 import android.graphics.*
+import androidx.core.graphics.createBitmap
 import java.io.*
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
@@ -113,7 +114,7 @@ internal fun animatedPng(input: DataInputStream): Frames {
     require(patches.isNotEmpty() && patches.size == expected)
     val count = minOf(expected, 48)
     val frames = mutableListOf<Bitmap>()
-    val image = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+    val image = createBitmap(512, 512)
     val canvas = Canvas(image)
     val scale = 512f / maxOf(width, height)
     val dx = (512 - width * scale) / 2

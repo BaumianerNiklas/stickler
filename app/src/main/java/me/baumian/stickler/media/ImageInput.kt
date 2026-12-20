@@ -3,6 +3,7 @@ package me.baumian.stickler.media
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
+import androidx.core.graphics.createBitmap
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import kotlin.math.max
@@ -55,7 +56,7 @@ private fun gif(stream: DataInputStream): Frames {
     return Frames(
         List(count) { index ->
             movie.setTime(duration * index / count)
-            Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).also { frame ->
+            createBitmap(512, 512).also { frame ->
                 val canvas = Canvas(frame)
                 canvas.translate(
                     (512 - movie.width() * scale) / 2,

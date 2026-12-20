@@ -120,6 +120,8 @@ abstract class LibraryDatabase : RoomDatabase() {
                             db.library().replace(Pack(id, fields.first().toLong(), fields.drop(1)))
                     }
                 }
+                // KTX edit discards the commit result. Fail if migration cleanup was not persisted.
+                @Suppress("UseKtx")
                 check(legacy.edit().clear().commit())
             }
             return db

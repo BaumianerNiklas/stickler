@@ -2,6 +2,7 @@ package me.baumian.stickler.sharing
 
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
@@ -42,6 +43,8 @@ import me.baumian.stickler.stickler
 import me.baumian.stickler.whatsapp.installIntent
 import java.nio.ByteBuffer
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ShareActivity : ComponentActivity() {
     private val session by viewModels<ShareSession>()
@@ -422,34 +425,42 @@ private fun Preview(item: Item, dark: Boolean, height: Dp, modifier: Modifier) {
         when {
             result != null ->
                 key(result) {
-                    AndroidView(
-                        factory = { context ->
-                            ImageView(context).apply {
-                                val drawable =
-                                    ImageDecoder.decodeDrawable(
-                                        ImageDecoder.createSource(ByteBuffer.wrap(result.bytes))
-                                    )
-                                setImageDrawable(drawable)
-                                if (
-                                    android.provider.Settings.Global.getFloat(
-                                        context.contentResolver,
-                                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-                                        1f,
-                                    ) > 0f
-                                )
-                                    (drawable as? AnimatedImageDrawable)?.start()
-                                contentDescription = "Sticker preview"
-                            }
-                        },
-                        onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() },
-                        modifier = Modifier.fillMaxSize().padding(10.dp),
-                    )
+                    val drawable by produceState<Drawable?>(null) {
+                        value = withContext(Dispatchers.Default) {
+                            ImageDecoder.decodeDrawable(
+                                ImageDecoder.createSource(ByteBuffer.wrap(result.bytes))
+                            )
+                        }
+                    }
+                    drawable?.let { StickerPreview(it) }
                 }
             item.source != null -> Image(item.source.asImageBitmap(), "Source preview")
             item.problem == null -> CircularProgressIndicator()
             else -> Text("Item ${item.index+1}", color = if (dark) Paper else Night)
         }
     }
+}
+
+@Composable
+private fun StickerPreview(preview: Drawable) {
+    AndroidView(
+        factory = { context ->
+            ImageView(context).apply {
+                setImageDrawable(preview)
+                if (
+                    android.provider.Settings.Global.getFloat(
+                        context.contentResolver,
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f,
+                    ) > 0f
+                )
+                    (preview as? AnimatedImageDrawable)?.start()
+                contentDescription = "Sticker preview"
+            }
+        },
+        onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() },
+        modifier = Modifier.fillMaxSize().padding(10.dp),
+    )
 }
 
 @Composable
@@ -471,7 +482,7 @@ private fun Trim(item: Item, apply: (Selection) -> Unit) {
         "%.1f – %.1f s   /   %.1f s"
             .format(start / 1000f, range.endInclusive / 1000f, total / 1000f)
     )
-    RangeSlider(
+    ControlledRangeSlider(
         modifier = Modifier.semantics { contentDescription = "Trim video" },
         value = range,
         onValueChange = { next ->

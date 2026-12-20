@@ -182,7 +182,7 @@ fun SettingsPanel(packs: List<Pack>, close: () -> Unit) {
                     var width by
                         remember(values.outline) { mutableFloatStateOf(values.outline.toFloat()) }
                     Text("White outline · ${width.toInt()} px")
-                    Slider(
+                    ControlledSlider(
                         width,
                         { width = it },
                         modifier =

@@ -4,13 +4,14 @@ import android.content.Context
 import android.graphics.*
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import kotlin.math.*
 
 data class Output(val bytes: ByteArray, val preview: Bitmap, val frames: Int, val durationMs: Int)
 
 internal fun fit(image: Bitmap): Bitmap {
-    val result = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+    val result = createBitmap(512, 512)
     val scale = 512f / max(image.width, image.height)
     val x = (512 - image.width * scale) / 2
     val y = (512 - image.height * scale) / 2

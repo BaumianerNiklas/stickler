@@ -1,6 +1,8 @@
 package me.baumian.stickler.editor
 
 import android.graphics.*
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
 import me.baumian.stickler.media.*
 import kotlin.math.*
 
@@ -49,18 +51,17 @@ data class Edit(
     }
 
     fun render(input: Bitmap): Bitmap {
-        val target = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val target = createBitmap(512, 512)
         val canvas = Canvas(target)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.save()
-        canvas.translate(256f + frame.x, 256f + frame.y)
-        canvas.rotate(frame.angle)
-        canvas.scale(
-            if (frame.horizontal) -frame.zoom else frame.zoom,
-            if (frame.vertical) -frame.zoom else frame.zoom,
-        )
-        canvas.drawBitmap(mask?.let { masked(input, it) } ?: input, -256f, -256f, paint)
-        canvas.restore()
+        canvas.withTranslation(256f + frame.x, 256f + frame.y) {
+            rotate(frame.angle)
+            scale(
+                if (frame.horizontal) -frame.zoom else frame.zoom,
+                if (frame.vertical) -frame.zoom else frame.zoom,
+            )
+            drawBitmap(mask?.let { masked(input, it) } ?: input, -256f, -256f, paint)
+        }
         if (outline > 0) {
             val mask = target.extractAlpha()
             val original = target.copy(Bitmap.Config.ARGB_8888, false)
@@ -80,28 +81,27 @@ data class Edit(
             original.recycle()
         }
         for (c in captions) {
-            canvas.save()
-            canvas.translate(c.x, c.y)
-            canvas.rotate(c.angle)
-            paint.typeface = Typeface.create(c.font, Typeface.BOLD)
-            paint.textSize = c.size
-            paint.textAlign = Paint.Align.CENTER
-            paint.strokeJoin = Paint.Join.ROUND
-            val lines = c.text.lines()
-            for ((i, line) in lines.withIndex()) {
-                val y =
-                    (i - (lines.size - 1) / 2f) * c.size - (paint.ascent() + paint.descent()) / 2
-                if (c.stroke > 0f) {
-                    paint.color = if (c.color == Color.BLACK) Color.WHITE else Color.BLACK
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = c.stroke
-                    canvas.drawText(line, 0f, y, paint)
+            canvas.withTranslation(c.x, c.y) {
+                rotate(c.angle)
+                paint.typeface = Typeface.create(c.font, Typeface.BOLD)
+                paint.textSize = c.size
+                paint.textAlign = Paint.Align.CENTER
+                paint.strokeJoin = Paint.Join.ROUND
+                val lines = c.text.lines()
+                for ((i, line) in lines.withIndex()) {
+                    val y =
+                        (i - (lines.size - 1) / 2f) * c.size - (paint.ascent() + paint.descent()) / 2
+                    if (c.stroke > 0f) {
+                        paint.color = if (c.color == Color.BLACK) Color.WHITE else Color.BLACK
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = c.stroke
+                        drawText(line, 0f, y, paint)
+                    }
+                    paint.style = Paint.Style.FILL
+                    paint.color = c.color
+                    drawText(line, 0f, y, paint)
                 }
-                paint.style = Paint.Style.FILL
-                paint.color = c.color
-                canvas.drawText(line, 0f, y, paint)
             }
-            canvas.restore()
         }
         return target
     }

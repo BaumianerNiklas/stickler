@@ -2,7 +2,8 @@ package me.baumian.stickler.library
 
 import android.content.Context
 import android.graphics.*
-import android.net.Uri
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import me.baumian.stickler.media.*
 import java.io.File
 import java.util.UUID
@@ -198,7 +199,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
                             ?: error("Unreadable sticker")
                     val png = java.io.ByteArrayOutputStream()
                     check(
-                        Bitmap.createScaledBitmap(icon, 96, 96, true)
+                        icon.scale(96, 96)
                             .compress(Bitmap.CompressFormat.PNG, 100, png)
                     )
                     stage(p, name, bytes)
@@ -242,7 +243,7 @@ class Packs(private val app: Context, database: Lazy<LibraryDatabase>) {
     private fun notifyChanges(changes: List<Pack>) {
         for (pack in changes) {
             for (route in listOf("metadata", "metadata/${pack.id}", "stickers/${pack.id}")) {
-                app.contentResolver.notifyChange(Uri.parse("content://$authority/$route"), null)
+                app.contentResolver.notifyChange("content://$authority/$route".toUri(), null)
             }
         }
     }

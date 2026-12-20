@@ -2,6 +2,7 @@ package me.baumian.stickler.editor
 
 import android.content.Context
 import android.graphics.*
+import androidx.core.graphics.createBitmap
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.*
@@ -38,7 +39,7 @@ class Cutout(private val context: Context) {
             val score = result.float
             alpha[i] = (((score - .25f) * 510f).coerceIn(0f, 255f)).toInt().toByte()
         }
-        return Bitmap.createBitmap(512, 512, Bitmap.Config.ALPHA_8).apply {
+        return createBitmap(512, 512, Bitmap.Config.ALPHA_8).apply {
             copyPixelsFromBuffer(ByteBuffer.wrap(alpha))
         }
     }
@@ -64,7 +65,7 @@ fun brush(
 ): Bitmap {
     val result =
         mask?.copy(Bitmap.Config.ALPHA_8, true)
-            ?: Bitmap.createBitmap(512, 512, Bitmap.Config.ALPHA_8).apply {
+            ?: createBitmap(512, 512, Bitmap.Config.ALPHA_8).apply {
                 eraseColor(Color.WHITE)
             }
     val paint =
