@@ -24,6 +24,17 @@ My typical workflow is like this:
 
 everything above the slop line is human written, everything that follows now comes from the agents.
 
+## Screenshots
+
+<p align="center">
+  <a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" width="30%" alt="Sticker library with Pets, Moods and Snacks packs"></a>
+  <a href="assets/screenshots/new-sticker.png"><img src="assets/screenshots/new-sticker.png" width="30%" alt="Preview of a new cat sticker before adding it to WhatsApp"></a>
+  <a href="assets/screenshots/editor.png"><img src="assets/screenshots/editor.png" width="30%" alt="Adding a caption to the cat sticker"></a>
+  <br>
+  <a href="assets/screenshots/motion.png"><img src="assets/screenshots/motion.png" width="30%" alt="Trimming a video and adjusting playback speed in dark mode"></a>
+  <a href="assets/screenshots/sticker-actions.png"><img src="assets/screenshots/sticker-actions.png" width="30%" alt="Sticker actions for editing, exporting and managing a sticker in dark mode"></a>
+</p>
+
 ## Install on Android
 
 Stickler runs on **Android 10 or later**. You can make and save stickers offline. You'll need WhatsApp to use them in a chat.
