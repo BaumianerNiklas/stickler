@@ -40,7 +40,9 @@ Stickler separates still and animated packs, filling each to 30. Tap a sticker t
 
 ## Build and test
 
-Use JDK 21, Android SDK platform 37 and build tools 36.0.0. Set ANDROID_HOME or configure sdk.dir in local.properties. The debug application ID remains dev.stickler.prototype so existing Stickler Lab data migrates in place.
+Use JDK 21, Android SDK platform 37 and build tools 36.0.0. Set ANDROID_HOME or configure sdk.dir in local.properties.
+
+Release (`me.baumian.stickler`) and debug (`me.baumian.stickler.debug`) builds install separately alongside the old prototype (`dev.stickler.prototype`). Export a backup from the prototype and restore it in Stickler before uninstalling the prototype.
 
 ```sh
 ./gradlew assembleDebug lintDebug

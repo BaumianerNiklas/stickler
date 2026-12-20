@@ -12,16 +12,20 @@ android {
             manifest.srcFile("src/sender/AndroidManifest.xml")
         }
     }
-    namespace = "dev.stickler"
+    namespace = "me.baumian.stickler"
     compileSdk = 37
     defaultConfig {
-        applicationId = "dev.stickler.prototype"
-        if (providers.gradleProperty("isolatedChecks").isPresent) applicationIdSuffix = ".checks"
+        applicationId = "me.baumian.stickler"
         minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "0.1-prototype"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = if (providers.gradleProperty("isolatedChecks").isPresent) ".checks" else ".debug"
+        }
     }
     buildFeatures { compose = true }
 }

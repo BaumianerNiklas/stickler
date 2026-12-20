@@ -15,9 +15,9 @@ The checked-in image inputs come from [the image fixture script](../scripts/fixt
 
 ### Manual sharing
 
-Build with `./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest` and install both debug APKs on a clean target. Run `adb shell am start -S -n dev.stickler.prototype.checks.test/dev.stickler.fixtures.SenderActivity --es mode mixed --ez chooser true`. Other modes are `still`, `gif` and `video`. The sender only shares bundled fixtures and is excluded from normal builds.
+Build with `./gradlew -PisolatedChecks -PfixtureSender assembleDebug assembleDebugAndroidTest` and install both debug APKs on a clean target. Run `adb shell am start -S -n me.baumian.stickler.checks.test/me.baumian.stickler.fixtures.SenderActivity --es mode mixed --ez chooser true`. Other modes are `still`, `gif` and `video`. The sender only shares bundled fixtures and is excluded from normal builds.
 
-Remove the isolated packages after manual testing with `adb uninstall dev.stickler.prototype.checks.test` and `adb uninstall dev.stickler.prototype.checks`.
+Remove the isolated packages after manual testing with `adb uninstall me.baumian.stickler.checks.test` and `adb uninstall me.baumian.stickler.checks`.
 
 ## Regression scenarios
 

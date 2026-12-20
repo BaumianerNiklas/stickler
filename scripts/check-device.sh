@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-package=dev.stickler.prototype.checks
+package=me.baumian.stickler.checks
 runner=$package.test/androidx.test.runner.AndroidJUnitRunner
 if adb shell pm list packages "$package" | grep -q "^package:$package"; then
     echo "The isolated test package is already installed. Use a clean test target." >&2
@@ -22,7 +22,7 @@ run_tests() {
     grep -Eq '^OK \([1-9][0-9]* tests?\)' <<<"$results"
 }
 run_tests
-run_tests -e class dev.stickler.FoundationTest#restart -e phase seed
+run_tests -e class me.baumian.stickler.FoundationTest#restart -e phase seed
 adb shell am force-stop "$package"
 adb shell run-as "$package" rm -rf cache
-run_tests -e class dev.stickler.FoundationTest#restart -e phase verify
+run_tests -e class me.baumian.stickler.FoundationTest#restart -e phase verify
