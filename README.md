@@ -59,6 +59,18 @@ scripts/check-device.sh --ui
 
 Rebuild after testing because the isolated build uses the same APK output directory.
 
+## Release signing
+
+Run `scripts/build-release.sh` to build a signed APK and Android App Bundle under `app/build/outputs/` locally. The script stops if credentials are missing. Ordinary Gradle builds without signing credentials produce unsigned release artifacts.
+
+The script uses the PKCS#12 keystore at `~/.android/stickler/release.p12`, alias `stickler`. On macOS it reads the shared store and key password from the login Keychain entry with service `me.baumian.stickler.release` and account `stickler`. On another machine, restore the original keystore, set `STICKLER_KEYSTORE` to its absolute path if different, and provide `STICKLER_STORE_PASSWORD` through a secret manager.
+
+Back up the keystore and its password separately before distributing the first build. Keep both out of Git. Verify the restored key against the release certificate SHA-256 fingerprint with `apksigner verify --print-certs` on a signed APK.
+
+```text
+625e7fcc22fa69327e0ae40bbdd7649e65922a5f0da3edd87a45853dd2b007fc
+```
+
 ## Status
 
 See [verification and WhatsApp observations](docs/verification.md), [open work](docs/roadmap.md) and [the product brief](docs/product.md). Codec support depends on the device. Long animated images may need shortening before import. Signal and publishing are deferred.

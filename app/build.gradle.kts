@@ -22,7 +22,20 @@ android {
         versionName = "0.1-prototype"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    val releaseSigning = providers.environmentVariable("STICKLER_STORE_PASSWORD").orNull?.let { password ->
+        signingConfigs.create("release") {
+            storeFile = file(providers.environmentVariable("STICKLER_KEYSTORE")
+                .getOrElse("${System.getProperty("user.home")}/.android/stickler/release.p12"))
+            storeType = "PKCS12"
+            storePassword = password
+            keyAlias = "stickler"
+            keyPassword = password
+        }
+    }
     buildTypes {
+        release {
+            signingConfig = releaseSigning
+        }
         debug {
             applicationIdSuffix = if (providers.gradleProperty("isolatedChecks").isPresent) ".checks" else ".debug"
         }
